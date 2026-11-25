@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Budgets · FinTrack</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header id="app-header"></header>
+  <main id="main" class="container-xxl pb-4" tabindex="-1">
+    <div class="page-header">
+      <h1>Budgets</h1>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <div class="input-group w-auto">
+          <button type="button" class="btn btn-outline-secondary" id="prev-month" aria-label="Previous month"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+          <label for="month" class="visually-hidden">Month</label>
+          <input type="month" class="form-control" id="month" required>
+          <button type="button" class="btn btn-outline-secondary" id="next-month" aria-label="Next month"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+        </div>
+        <button type="button" class="btn btn-primary" id="add-budget"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add budget</button>
+      </div>
+    </div>
+    <p class="text-secondary" id="budget-intro">Monthly spending limits per expense category. Only expenses in your main currency count towards a budget.</p>
+
+    <div id="budgets-list" class="row g-3" aria-live="polite"></div>
+
+    <div class="modal fade" id="budget-modal" tabindex="-1" aria-labelledby="budget-modal-title" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="budget-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="budget-modal-title">Add budget</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="alert alert-danger d-none" role="alert" data-form-error></div>
+            <input type="hidden" name="id">
+            <p class="text-secondary small mb-3" id="budget-form-month"></p>
+            <div class="mb-3">
+              <label for="b-category" class="form-label">Expense category</label>
+              <select class="form-select" id="b-category" name="categoryId" required></select>
+            </div>
+            <div>
+              <label for="b-limit" class="form-label">Monthly limit</label>
+              <div class="input-group">
+                <span class="input-group-text" id="b-currency">UZS</span>
+                <input type="text" inputmode="decimal" class="form-control" id="b-limit" name="amountLimit" required aria-describedby="b-currency">
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+  <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/js/pages/budgets.js"></script>
+</body>
+</html>

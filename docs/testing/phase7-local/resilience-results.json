@@ -1,0 +1,54 @@
+{
+  "passed": 8,
+  "failed": 0,
+  "results": [
+    {
+      "id": "RES-01",
+      "description": "Offline: list shows a clear error with a 'Try again' button (no blank page)",
+      "passed": true,
+      "detail": "Cannot reach the server. Check your connection and try again.\n\nTry again"
+    },
+    {
+      "id": "RES-02",
+      "description": "Back online: 'Try again' reloads the data",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "RES-03",
+      "description": "API 500: dashboard shows the server's safe message and a retry button",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "RES-04",
+      "description": "After the fault is removed, retry shows the dashboard",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "RES-05",
+      "description": "Slow API (1.5 s): a loading spinner is shown, then the data",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "RES-06",
+      "description": "Save button is disabled while saving (prevents duplicate records)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "RES-07",
+      "description": "10 failed logins: generic message each time; 11th: 'Too many requests' shown in the form",
+      "passed": true,
+      "detail": "Too many requests. Please wait a few minutes and try again."
+    },
+    {
+      "id": "RES-08",
+      "description": "While limited, even the correct password is refused (attacker can't test guesses)",
+      "passed": true,
+      "detail": "http://localhost:3000/login"
+    }
+  ]
+}

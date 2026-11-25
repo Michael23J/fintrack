@@ -1,0 +1,66 @@
+### FinTrack manual API requests
+### Open in VS Code with the "REST Client" extension and click "Send Request".
+### The extension keeps cookies, so after "Login" the other requests are authenticated.
+### (Postman: import the same requests; enable cookies for localhost.)
+
+@base = http://localhost:3000/api
+
+### Health
+GET {{base}}/health
+
+### Register a new user
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{ "fullName": "Test Student", "email": "student@example.com", "password": "Secret123", "baseCurrency": "UZS" }
+
+### Login (seeded demo user)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "email": "demo@fintrack.test", "password": "DemoPass123" }
+
+### Who am I?
+GET {{base}}/auth/me
+
+### Accounts
+GET {{base}}/accounts
+
+### Create an account
+POST {{base}}/accounts
+Content-Type: application/json
+
+{ "name": "Humo card", "type": "card", "currency": "UZS", "openingBalance": "500000" }
+
+### Categories (expense only)
+GET {{base}}/categories?type=expense
+
+### Transactions: page 1, expenses, biggest first
+GET {{base}}/transactions?type=expense&sort=amount&order=desc&limit=5
+
+### Search transactions
+GET {{base}}/transactions?search=salary
+
+### Create a transaction (use ids from the lists above)
+POST {{base}}/transactions
+Content-Type: application/json
+
+{ "accountId": 1, "categoryId": 1, "amount": "25000", "occurredOn": "2026-11-20", "description": "Lunch" }
+
+### Validation error example (negative amount, bad date)
+POST {{base}}/transactions
+Content-Type: application/json
+
+{ "accountId": 1, "categoryId": 1, "amount": "-5", "occurredOn": "2026-02-30" }
+
+### Budgets this month
+GET {{base}}/budgets
+
+### Dashboard summary
+GET {{base}}/dashboard/summary
+
+### Analytics: last 6 months
+GET {{base}}/dashboard/analytics?months=6
+
+### Logout
+POST {{base}}/auth/logout

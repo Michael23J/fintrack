@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+
+# Claude (AI assistant) working files — kept local, not part of the repository
+Claude outputs/
+CLAUDE.md
+CLAUDE.local.md
+.claude/

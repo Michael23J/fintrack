@@ -1,0 +1,191 @@
+/* FinTrack theme — sits on top of Bootstrap 5.
+   Colours are defined once as CSS variables, so the whole visual identity
+   can be changed in one place. No inline styles anywhere (CSP: style-src 'self'). */
+
+:root {
+  --ft-brand: #0f766e;          /* teal: primary actions, brand */
+  --ft-brand-dark: #115e59;
+  --ft-brand-soft: #ccfbf1;
+  --ft-income: #15803d;         /* green: money in */
+  --ft-expense: #b91c1c;        /* red: money out */
+  --ft-warning: #b45309;
+  --ft-ink: #0f172a;            /* main text */
+  --ft-muted: #475569;          /* 6.9:1 on the page background (WCAG AA needs 4.5:1) */
+  --ft-surface: #ffffff;
+  --ft-bg: #f1f5f9;             /* page background */
+  --ft-border: #e2e8f0;
+  --ft-radius: 0.75rem;
+
+  --bs-primary: var(--ft-brand);
+  --bs-primary-rgb: 15, 118, 110;
+  --bs-link-color: var(--ft-brand);
+  --bs-link-color-rgb: 15, 118, 110;
+  --bs-link-hover-color: var(--ft-brand-dark);
+  --bs-body-color: var(--ft-ink);
+  /* Bootstrap's grey (#6c757d) is only 4.3:1 on our page background -> darker grey for .text-secondary */
+  --bs-secondary-rgb: 71, 85, 105;
+  --bs-border-color: var(--ft-border);
+  --bs-border-radius: 0.5rem;
+  --bs-focus-ring-color: rgba(15, 118, 110, 0.35);
+}
+
+body {
+  background-color: var(--ft-bg); /* page only; cards, tables and modals stay white */
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-feature-settings: "tnum"; /* digits line up in tables */
+}
+
+main { flex: 1 0 auto; }
+
+/* Accessible "skip to content" link, visible only when focused with the keyboard */
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  z-index: 2000;
+  background: var(--ft-ink);
+  color: #fff;
+  padding: 0.5rem 1rem;
+}
+.skip-link:focus { left: 0.5rem; top: 0.5rem; }
+
+/* Buttons */
+.btn-primary {
+  --bs-btn-bg: var(--ft-brand);
+  --bs-btn-border-color: var(--ft-brand);
+  --bs-btn-hover-bg: var(--ft-brand-dark);
+  --bs-btn-hover-border-color: var(--ft-brand-dark);
+  --bs-btn-active-bg: var(--ft-brand-dark);
+  --bs-btn-active-border-color: var(--ft-brand-dark);
+  --bs-btn-disabled-bg: var(--ft-brand);
+  --bs-btn-disabled-border-color: var(--ft-brand);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--ft-brand);
+  --bs-btn-border-color: var(--ft-brand);
+  --bs-btn-hover-bg: var(--ft-brand);
+  --bs-btn-hover-border-color: var(--ft-brand);
+  --bs-btn-active-bg: var(--ft-brand-dark);
+  --bs-btn-active-border-color: var(--ft-brand-dark);
+}
+
+/* Navbar */
+.ft-navbar {
+  background: var(--ft-ink);
+}
+.ft-navbar .navbar-brand {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.ft-navbar .navbar-brand .bi { color: #5eead4; }
+.ft-navbar .nav-link.active {
+  color: #fff;
+  border-bottom: 2px solid #5eead4;
+}
+
+/* Cards and page header */
+.card {
+  border: 1px solid var(--ft-border);
+  border-radius: var(--ft-radius);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1.5rem 0 1rem;
+}
+.page-header h1 { font-size: 1.5rem; font-weight: 700; margin: 0; }
+
+/* KPI tiles */
+.kpi-label {
+  color: var(--ft-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+.kpi-value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+.kpi-sub { color: var(--ft-muted); font-size: 0.85rem; }
+
+/* Money */
+.money { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.money-income { color: var(--ft-income); }
+.money-expense { color: var(--ft-expense); }
+.money-negative { color: var(--ft-expense); }
+
+/* Tables */
+.table > :not(caption) > * > * { padding: 0.65rem 0.75rem; }
+.table thead th {
+  color: var(--ft-muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-weight: 600;
+  border-bottom-width: 1px;
+}
+.table td.actions { white-space: nowrap; text-align: end; }
+
+/* Budget progress */
+.progress { height: 0.6rem; background: var(--ft-border); }
+.budget-status { font-size: 0.75rem; font-weight: 600; }
+
+/* Charts keep a fixed height so the layout doesn't jump while loading */
+.chart-box { position: relative; height: 280px; }
+
+/* Loading / empty / error states */
+.state {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: var(--ft-muted);
+}
+.state .bi { font-size: 2rem; display: block; margin-bottom: 0.5rem; }
+.state-error { color: var(--ft-expense); }
+
+/* Auth pages (login / register) */
+.auth-wrapper {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background: linear-gradient(135deg, var(--ft-ink) 0%, var(--ft-brand-dark) 100%);
+}
+.auth-card { width: 100%; max-width: 420px; }
+.auth-brand {
+  color: #fff;
+  text-align: center;
+  margin-bottom: 1.25rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+.auth-brand .bi { color: #5eead4; }
+.auth-tagline { color: #cbd5e1; text-align: center; margin: -0.75rem 0 1.25rem; font-size: 0.95rem; }
+
+/* Toasts */
+.toast-container { z-index: 1090; }
+
+/* Disclaimer footer */
+.ft-footer {
+  color: var(--ft-muted);
+  font-size: 0.8rem;
+  padding: 1.5rem 0;
+  text-align: center;
+}
+
+/* Visible keyboard focus everywhere */
+:focus-visible { outline: 3px solid rgba(15, 118, 110, 0.5); outline-offset: 2px; }
+
+@media (max-width: 575.98px) {
+  .kpi-value { font-size: 1.25rem; }
+  .page-header h1 { font-size: 1.25rem; }
+  .chart-box { height: 240px; }
+}
+
+/* Keep absolutely-positioned helpers (e.g. visually-hidden table captions) inside the
+   scroll box; otherwise they escape it and make the whole page scroll sideways on phones. */
+.table-responsive { position: relative; }

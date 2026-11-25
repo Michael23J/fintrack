@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transactions · FinTrack</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header id="app-header"></header>
+  <main id="main" class="container-xxl pb-4" tabindex="-1">
+    <div class="page-header">
+      <h1>Transactions</h1>
+      <button type="button" class="btn btn-primary" id="add-transaction"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add transaction</button>
+    </div>
+
+    <button class="btn btn-outline-secondary w-100 mb-2 d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#filter-panel" aria-expanded="false" aria-controls="filter-panel">
+      <i class="bi bi-funnel" aria-hidden="true"></i> Search &amp; filters
+    </button>
+    <div class="card mb-3 collapse d-md-block" id="filter-panel">
+      <div class="card-body">
+        <form id="filters" class="row g-2 align-items-end" novalidate>
+          <div class="alert alert-danger d-none mb-2 col-12" role="alert" data-form-error></div>
+          <div class="col-12 col-lg-4">
+            <label for="f-search" class="form-label small mb-1">Search description</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+              <input type="search" class="form-control" id="f-search" name="search" maxlength="100" placeholder="e.g. groceries">
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-lg-2">
+            <label for="f-type" class="form-label small mb-1">Type</label>
+            <select class="form-select" id="f-type" name="type">
+              <option value="">All</option>
+              <option value="income">Income</option>
+              <option value="expense">Expense</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-4 col-lg-3">
+            <label for="f-account" class="form-label small mb-1">Account</label>
+            <select class="form-select" id="f-account" name="accountId"></select>
+          </div>
+          <div class="col-12 col-md-4 col-lg-3">
+            <label for="f-category" class="form-label small mb-1">Category</label>
+            <select class="form-select" id="f-category" name="categoryId"></select>
+          </div>
+          <div class="col-6 col-md-3 col-lg-2">
+            <label for="f-from" class="form-label small mb-1">From</label>
+            <input type="date" class="form-control" id="f-from" name="from">
+          </div>
+          <div class="col-6 col-md-3 col-lg-2">
+            <label for="f-to" class="form-label small mb-1">To</label>
+            <input type="date" class="form-control" id="f-to" name="to">
+          </div>
+          <div class="col-6 col-md-3 col-lg-2">
+            <label for="f-min" class="form-label small mb-1">Min amount</label>
+            <input type="text" inputmode="decimal" class="form-control" id="f-min" name="minAmount">
+          </div>
+          <div class="col-6 col-md-3 col-lg-2">
+            <label for="f-max" class="form-label small mb-1">Max amount</label>
+            <input type="text" inputmode="decimal" class="form-control" id="f-max" name="maxAmount">
+          </div>
+          <div class="col-12 col-md-6 col-lg-2">
+            <label for="f-sort" class="form-label small mb-1">Sort by</label>
+            <select class="form-select" id="f-sort" name="sortOrder">
+              <option value="date:desc">Newest first</option>
+              <option value="date:asc">Oldest first</option>
+              <option value="amount:desc">Largest amount</option>
+              <option value="amount:asc">Smallest amount</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-6 col-lg-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill">Apply</button>
+            <button type="button" class="btn btn-outline-secondary flex-fill" id="reset-filters">Reset</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span id="result-summary" class="text-secondary small" aria-live="polite"></span>
+        <label for="page-size" class="visually-hidden">Rows per page</label>
+        <select class="form-select form-select-sm w-auto" id="page-size">
+          <option value="10">10 / page</option>
+          <option value="20" selected>20 / page</option>
+          <option value="50">50 / page</option>
+        </select>
+      </div>
+      <div class="card-body p-0" id="transactions-list"></div>
+      <div class="card-footer bg-white">
+        <nav aria-label="Transaction pages"><ul class="pagination pagination-sm justify-content-center mb-0" id="pagination"></ul></nav>
+      </div>
+    </div>
+
+    <div class="modal fade" id="transaction-modal" tabindex="-1" aria-labelledby="transaction-modal-title" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="transaction-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="transaction-modal-title">Add transaction</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="alert alert-danger d-none" role="alert" data-form-error></div>
+            <div class="alert alert-info d-none" id="no-accounts-hint">You need an account first. <a href="/accounts">Add an account</a>.</div>
+            <input type="hidden" name="id">
+            <fieldset class="mb-3">
+              <legend class="form-label fs-6 mb-1">Type</legend>
+              <div class="btn-group w-100" role="group">
+                <input type="radio" class="btn-check" name="txType" id="t-expense" value="expense" checked>
+                <label class="btn btn-outline-danger" for="t-expense"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Expense</label>
+                <input type="radio" class="btn-check" name="txType" id="t-income" value="income">
+                <label class="btn btn-outline-success" for="t-income"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Income</label>
+              </div>
+            </fieldset>
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <label for="t-amount" class="form-label">Amount</label>
+                <input type="text" inputmode="decimal" class="form-control" id="t-amount" name="amount" required placeholder="0.00">
+              </div>
+              <div class="col-sm-6">
+                <label for="t-date" class="form-label">Date</label>
+                <input type="date" class="form-control" id="t-date" name="occurredOn" required>
+              </div>
+              <div class="col-sm-6">
+                <label for="t-account" class="form-label">Account</label>
+                <select class="form-select" id="t-account" name="accountId" required></select>
+              </div>
+              <div class="col-sm-6">
+                <label for="t-category" class="form-label">Category</label>
+                <select class="form-select" id="t-category" name="categoryId" required></select>
+              </div>
+              <div class="col-12">
+                <label for="t-description" class="form-label">Description <span class="text-secondary">(optional)</span></label>
+                <input type="text" class="form-control" id="t-description" name="description" maxlength="255">
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+  <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/js/pages/transactions.js"></script>
+</body>
+</html>

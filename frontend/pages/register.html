@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create account · FinTrack</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main class="auth-wrapper" id="main">
+    <div class="auth-card">
+      <div class="auth-brand"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> FinTrack</div>
+      <p class="auth-tagline">Create your free account.</p>
+      <div class="card">
+        <div class="card-body p-4">
+          <h1 class="h4 mb-3">Create account</h1>
+          <form id="register-form" novalidate>
+            <div class="alert alert-danger d-none" role="alert" data-form-error></div>
+            <div class="mb-3">
+              <label for="fullName" class="form-label">Full name</label>
+              <input type="text" class="form-control" id="fullName" name="fullName" autocomplete="name" maxlength="100" required autofocus>
+            </div>
+            <div class="mb-3">
+              <label for="email" class="form-label">Email</label>
+              <input type="email" class="form-control" id="email" name="email" autocomplete="email" required>
+            </div>
+            <div class="mb-3">
+              <label for="password" class="form-label">Password</label>
+              <input type="password" class="form-control" id="password" name="password" autocomplete="new-password" minlength="8" required aria-describedby="password-help">
+              <div id="password-help" class="form-text">At least 8 characters, with at least one letter and one number.</div>
+            </div>
+            <div class="mb-3">
+              <label for="confirmPassword" class="form-label">Confirm password</label>
+              <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" autocomplete="new-password" required>
+            </div>
+            <div class="mb-4">
+              <label for="baseCurrency" class="form-label">Main currency</label>
+              <select class="form-select" id="baseCurrency" name="baseCurrency" aria-describedby="currency-help"></select>
+              <div id="currency-help" class="form-text">Used for budgets and dashboard totals. You can change it later.</div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Create account</button>
+          </form>
+        </div>
+      </div>
+      <p class="text-center mt-3 text-light">
+        Already have an account? <a href="/login" class="link-light fw-semibold">Log in</a>
+      </p>
+    </div>
+  </main>
+  <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/js/pages/register.js"></script>
+</body>
+</html>

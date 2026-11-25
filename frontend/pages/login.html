@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · FinTrack</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main class="auth-wrapper" id="main">
+    <div class="auth-card">
+      <div class="auth-brand"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> FinTrack</div>
+      <p class="auth-tagline">Track accounts, spending and budgets in one place.</p>
+      <div class="card">
+        <div class="card-body p-4">
+          <h1 class="h4 mb-3">Log in</h1>
+          <form id="login-form" novalidate>
+            <div class="alert alert-danger d-none" role="alert" data-form-error></div>
+            <div class="mb-3">
+              <label for="email" class="form-label">Email</label>
+              <input type="email" class="form-control" id="email" name="email" autocomplete="email" required autofocus>
+            </div>
+            <div class="mb-3">
+              <label for="password" class="form-label">Password</label>
+              <input type="password" class="form-control" id="password" name="password" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Log in</button>
+          </form>
+        </div>
+      </div>
+      <p class="text-center mt-3 text-light">
+        New to FinTrack? <a href="/register" class="link-light fw-semibold">Create an account</a>
+      </p>
+    </div>
+  </main>
+  <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="/js/pages/login.js"></script>
+</body>
+</html>

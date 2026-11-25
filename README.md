@@ -1,0 +1,87 @@
+# FinTrack — Advanced Personal Finance Management System
+
+Coventry University coursework project. A full-stack web app for recording personal accounts, income and expenses, monthly budgets and analytics.
+
+> FinTrack is a **personal finance tracker**. It does not move real money or connect to any bank.
+
+**Stack:** Node.js · Express · PostgreSQL (`pg`) · HTML/CSS/JS · Bootstrap 5 · Fetch API · Chart.js · Render
+
+## Status
+
+| Phase | Status |
+|---|---|
+| 1. Specification & architecture | Done |
+| 2. Database design | Done — 24/24 schema tests passing |
+| 3. Backend implementation (REST API) | Done |
+| 4. Authentication & security hardening | Done |
+| 5. Frontend (7 pages) | Done |
+| 6. Full-stack integration | Done — 212 tests, 30 browser + 8 resilience checks, 0 accessibility violations |
+| 7. Testing & debugging | Done (2026-11-25, on Windows 11 / PostgreSQL 18.3 / Node 24.14.1) — 246/246 Jest tests, 32/32 browser + 8/8 resilience checks in Chrome, 0 accessibility violations, 6/6 mutation checks; 3 defects found and fixed. Checklist walkthrough: 27/29 as expected, 6 usability notes (2 fixed), screen-reader step not run |
+| 8. Deployment (Render) | Next |
+| 9–11 | Not started |
+
+## Documentation
+
+- [Requirements traceability matrix](docs/architecture/01-requirements-traceability-matrix.md)
+- [Product specification](docs/architecture/02-product-specification.md)
+- [System architecture](docs/architecture/03-system-architecture.md)
+- [Decision log](docs/architecture/04-decision-log.md)
+- [Database design & ER diagram](docs/architecture/06-database-design.md)
+- [Phase 2 schema test run](docs/testing/phase2-schema-test-run.md)
+- [API reference](docs/api/api-reference.md)
+- [Phase 3 API test run](docs/testing/phase3-api-test-run.md)
+- [Phase 4 full test run](docs/testing/phase4-test-run.md)
+- [Phase 5 test run + screenshots](docs/testing/phase5-frontend-test-run.md)
+- [User guide](docs/user-guide.md)
+- [How the frontend calls the API](docs/api/frontend-endpoint-map.md)
+- [Phase 6 test run (unit, coverage, accessibility, resilience)](docs/testing/phase6-test-run.md)
+- [**Test plan and results** (Phase 7 — the single test document)](docs/testing/test-plan-and-results.md)
+
+## Local setup
+
+Requirements: Node.js 20+ and PostgreSQL 14+.
+
+```bash
+# 1. Create a database user and two databases (in psql as the postgres superuser)
+CREATE ROLE fintrack_user LOGIN PASSWORD 'choose_a_password' CREATEDB;
+CREATE DATABASE fintrack OWNER fintrack_user;
+CREATE DATABASE fintrack_test OWNER fintrack_user;
+
+# 2. Configure environment
+cp .env.example .env          # then edit the passwords in DATABASE_URL / TEST_DATABASE_URL
+
+# 3. Install, migrate, seed, test
+cd backend
+npm install
+npm run migrate               # creates tables in fintrack
+npm run seed                  # demo@fintrack.test / DemoPass123 (development only)
+npm test                      # resets fintrack_test and runs all tests
+npm run test:coverage         # same, with a coverage report
+
+# 4. Run the server
+npm run dev                   # restarts on file changes; or: npm start
+# -> http://localhost:3000/api/health
+```
+
+Open http://localhost:3000 and log in as `demo@fintrack.test` / `DemoPass123` (after `npm run seed`).
+
+### Optional: browser end-to-end check
+
+Requires Python 3 and Playwright (`pip install playwright`), with the server running. Either let Playwright
+download its Chromium (`playwright install chromium`) or use an installed Chrome with `--chrome`:
+
+```bash
+python tests/e2e/browser_journey.py --base http://localhost:3000 --out ../docs/testing/phase7-local/screenshots --chrome "C:\Program Files\Google\Chrome\Application\chrome.exe"
+```
+Note: it registers a new user each run; the registration rate limit (10 per hour per IP) allows about 10 runs per hour.
+
+Also available: `tests/e2e/accessibility_audit.py` (axe-core WCAG audit) and `tests/e2e/resilience_check.py`
+(offline / 500 / slow API / rate limit — run it last, then restart the server).
+
+### Phase 7 tools
+
+```bash
+node scripts/mutation-check.js out.json   # breaks 6 protections on purpose; each must be caught by a test
+node scripts/test-report.js               # rebuilds the results section of docs/testing/test-plan-and-results.md
+```
+The full list of commands is in [the test plan](docs/testing/test-plan-and-results.md#4-how-to-reproduce).
