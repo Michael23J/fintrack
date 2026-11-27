@@ -1,6 +1,6 @@
 // Unit tests for the Zod building blocks: the rules every request goes through.
 const {
-  moneyString, idParam, month, currency, transactionDate, dateFilter,
+  moneyString, idParam, month, currency, transactionDate, dateFilter, requiredId,
 } = require('../../src/validators/common');
 const { registerBody } = require('../../src/validators/authValidators');
 const { listTransactionsQuery } = require('../../src/validators/transactionValidators');
@@ -105,6 +105,14 @@ describe('one clear message per problem', () => {
     ['2999-01-01', 'Cannot be more than one year in the future.'],
   ])('UNIT-22 transaction date %p -> only %p', (input, expected) => {
     expect(messages(transactionDate, input)).toEqual([expected]);
+  });
+
+  test('UNIT-24 ids in a request body: a missing id says what to choose (defect D-06), wrong ids say why', () => {
+    expect(messages(requiredId('Choose an account.'), undefined)).toEqual(['Choose an account.']);
+    expect(messages(requiredId('Choose an account.'), '')).toEqual(['Choose an account.']);
+    expect(messages(requiredId('Choose an account.'), 'abc')).toEqual(['Must be a number.']);
+    expect(messages(requiredId('Choose an account.'), '1.5')).toEqual(['Must be a whole number.']);
+    expect(requiredId('Choose an account.').safeParse('42').data).toBe(42);
   });
 
   test('UNIT-23 date filters and months also stop at the first problem', () => {

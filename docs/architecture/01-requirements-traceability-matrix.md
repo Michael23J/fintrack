@@ -9,7 +9,9 @@
 ## Source of requirements
 
 This matrix is derived from the **project instruction document** (the FinTrack development prompt, sections §3–§19).
-The official Coventry coursework brief and marking rubric were **not** consulted at this stage.
+On 2026-11-26 Michael compared the official coursework brief with the technology stack used here and confirmed
+that it matches. The rest of the brief (deliverables, report requirements, marking rubric) has not yet been
+reconciled row by row with this matrix.
 
 ## Status legend
 
@@ -143,11 +145,11 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 
 | ID | Requirement | Pri | Phase | Planned implementation | Status |
 |---|---|---|---|---|---|
-| TST-01 | Functional tests (register, login, accounts, transactions, budgets, dashboard maths) | M | 7 | 50 functional checks (Jest + browser), all PASS on this PC 2026-11-25; coverage lines 98.2% / branches 80.48% | ✅ Verified |
-| TST-02 | Validation tests (missing fields, formats, negative amounts, invalid dates, duplicates, invalid IDs) | M | 7 | 96 validation checks (API, DB constraints, UNIT-10–23, TX-15), all PASS | ✅ Verified |
+| TST-01 | Functional tests (register, login, accounts, transactions, budgets, dashboard maths) | M | 7 | 50 functional checks (Jest + browser), all PASS on this PC 2026-11-27; coverage lines 98.21% / branches 80.42% | ✅ Verified |
+| TST-02 | Validation tests (missing fields, formats, negative amounts, invalid dates, duplicates, invalid IDs) | M | 7 | 98 validation checks (API, DB constraints, UNIT-10–24, TX-15/16), all PASS | ✅ Verified |
 | TST-03 | Security tests (no auth, cross-user, SQLi, XSS input, rate limit) | M | 7 | 70 security checks incl. production mode SEC-P01–P04 and AUTH-17, all PASS; mutation checks 6/6 killed | ✅ Verified |
-| TST-04 | Integration tests (frontend↔backend, backend↔DB, full journeys) | M | 7 | 70 integration checks incl. browser journey 32/32 + resilience 8/8 in Chrome on this PC; Render run in Phase 8 | ✅ Verified (local) |
-| TST-05 | Test log: expected vs actual, pass/fail/not run, defects fixed, retests | M | 7 | `docs/testing/test-plan-and-results.md`, generated from real Jest/Playwright/axe JSON; defects D-01, D-02, D-03 (+ test defects T-01–T-03) with retests; 29-step checklist walked through in a browser by Claude (27 as expected, 6 usability notes O-1–O-6 — O-1/O-2 fixed, screen reader not run) | ✅ Verified |
+| TST-04 | Integration tests (frontend↔backend, backend↔DB, full journeys) | M | 7 | 75 integration checks incl. browser journey 36/36 + resilience 8/8 in Chrome on this PC; Render run in Phase 8 | ✅ Verified (local) |
+| TST-05 | Test log: expected vs actual, pass/fail/not run, defects fixed, retests | M | 7 | `docs/testing/test-plan-and-results.md`, generated from real Jest/Playwright/axe JSON; defects D-01…D-08 (D-04…D-08 from the 2026-11-27 re-check) + test defects T-01–T-03, each with a failing test before the fix and a retest; 29-step checklist walked through in a browser by Claude (27 as expected, 6 usability notes O-1–O-6 — O-1/O-2 fixed, screen reader not run) | ✅ Verified |
 
 ## 9. Deployment requirements (prompt §13)
 

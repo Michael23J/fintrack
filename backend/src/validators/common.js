@@ -12,9 +12,20 @@ const idParam = z.object({
   id: z.string().regex(/^\d{1,15}$/, 'Must be a positive whole number.').transform(Number),
 });
 
-// Ids sent inside a JSON body (number or numeric string).
-const id = z.coerce.number({ error: 'Must be a number.' }).int('Must be a whole number.').positive('Must be positive.')
-  .max(Number.MAX_SAFE_INTEGER);
+// Ids sent inside a JSON body (number or numeric string). A MISSING id gets a message that
+// says what to choose ("Choose an account."), not "Must be a number." — which is what a user
+// with no accounts saw under the Account field (defect D-06).
+function requiredId(missingMessage = 'This field is required.') {
+  return z.preprocess(
+    (v) => (v === '' || v === null ? undefined : v), // an empty <select> counts as "not chosen"
+    z.union([z.number(), z.string()], { error: missingMessage })
+      .pipe(z.coerce.number({ error: 'Must be a number.' })
+        .int({ error: 'Must be a whole number.', abort: true })
+        .positive('Must be positive.')
+        .max(Number.MAX_SAFE_INTEGER)),
+  );
+}
+const id = requiredId();
 
 // Money arrives as a string ("1500.50") or a number (1500.5) and is always passed on
 // as a string, so it never becomes a binary float in our code.
@@ -87,5 +98,6 @@ function atLeastOneField(schema) {
 }
 
 module.exports = {
-  z, idParam, id, moneyString, currency, transactionDate, dateFilter, month, trimmedText, booleanQuery, atLeastOneField,
+  z, idParam, id, requiredId, moneyString, currency, transactionDate, dateFilter, month, trimmedText, booleanQuery,
+  atLeastOneField,
 };

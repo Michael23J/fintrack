@@ -74,10 +74,20 @@ async function copyPreviousMonth() {
       toast(`There are no budgets in ${formatMonth(previous)} to copy.`, 'warning');
       return;
     }
-    for (const b of old) {
+    // The server gives every NEW budget the user's current main currency (ADR-007). A limit
+    // set in another currency (the main currency was changed since) must not be copied:
+    // "UZS 1,500,000" would silently become "USD 1,500,000" (defect D-05).
+    const copyable = old.filter((b) => b.currency === user.baseCurrency);
+    const skipped = old.length - copyable.length;
+    if (copyable.length === 0) {
+      toast(`Nothing copied: the ${formatMonth(previous)} budgets are not in ${user.baseCurrency}, your main currency.`, 'warning');
+      return;
+    }
+    for (const b of copyable) {
       await api.post('/budgets', { categoryId: b.category.id, month: month(), amountLimit: b.amountLimit });
     }
-    toast(`${old.length} budget(s) copied from ${formatMonth(previous)}.`);
+    const note = skipped > 0 ? ` ${skipped} in another currency ${skipped === 1 ? 'was' : 'were'} not copied.` : '';
+    toast(`${copyable.length} budget(s) copied from ${formatMonth(previous)}.${note}`);
     await load();
   } catch (error) {
     handleError(error);
@@ -101,7 +111,11 @@ function render() {
 }
 
 async function load() {
-  document.getElementById('budget-intro').textContent = `Spending limits for ${formatMonth(month())}. Only expenses in ${user.baseCurrency} count towards a budget.`;
+  // Each budget keeps the currency it was created in, even after the main currency changes,
+  // so the rule is stated per budget (defect D-04: the text used to claim only the current
+  // main currency counted, which was wrong for older budgets).
+  document.getElementById('budget-intro').textContent = `Spending limits for ${formatMonth(month())}. `
+    + `Each budget counts only expenses in its own currency; new budgets use your main currency (${user.baseCurrency}).`;
   showLoading(list, 'Loading budgets…');
   list.firstElementChild.classList.add('col-12');
   try {

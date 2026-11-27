@@ -16,7 +16,7 @@ Coventry University coursework project. A full-stack web app for recording perso
 | 4. Authentication & security hardening | Done |
 | 5. Frontend (7 pages) | Done |
 | 6. Full-stack integration | Done — 212 tests, 30 browser + 8 resilience checks, 0 accessibility violations |
-| 7. Testing & debugging | Done (2026-11-25, on Windows 11 / PostgreSQL 18.3 / Node 24.14.1) — 246/246 Jest tests, 32/32 browser + 8/8 resilience checks in Chrome, 0 accessibility violations, 6/6 mutation checks; 3 defects found and fixed. Checklist walkthrough: 27/29 as expected, 6 usability notes (2 fixed), screen-reader step not run |
+| 7. Testing & debugging | Done (2026-11-25, on Windows 11 / PostgreSQL 18.3 / Node 24.14.1) — re-checked 2026-11-27: 249/249 Jest tests, 36/36 browser + 8/8 resilience checks in Chrome, 0 accessibility violations, 6/6 mutation checks; 8 defects found and fixed (D-01…D-08). Checklist walkthrough: 27/29 as expected, usability notes O-1…O-8 (2 fixed), screen-reader step not run |
 | 8. Deployment (Render) | Next |
 | 9–11 | Not started |
 

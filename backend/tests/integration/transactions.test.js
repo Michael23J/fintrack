@@ -93,6 +93,19 @@ describe('validation', () => {
     ]));
     expect(res.body.error.details).toHaveLength(2);
   });
+
+  // Re-check after Phase 7 (defect D-06): a user with no accounts submitted the form and saw
+  // "Must be a number." under Account.
+  test('TX-16 missing account and category -> "Choose an account." / "Choose a category."', async () => {
+    const { agent } = await setup();
+    const res = await agent.post('/api/transactions').send({ amount: '1000', occurredOn: '2026-11-01' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual(expect.arrayContaining([
+      expect.objectContaining({ field: 'accountId', message: 'Choose an account.' }),
+      expect.objectContaining({ field: 'categoryId', message: 'Choose a category.' }),
+    ]));
+    expect(res.body.error.details).toHaveLength(2);
+  });
 });
 
 describe('list: filter, search, sort, paginate', () => {

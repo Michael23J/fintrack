@@ -55,6 +55,14 @@ function createPageRouter() {
       isLoggedIn(req) ? sendPage(res, page) : res.redirect(`/login?next=${encodeURIComponent(`/${page}`)}`)
     ));
   }
+
+  // Anything else (a mistyped address, an old bookmark): our own 404 page instead of Express's
+  // bare "Cannot GET /foo". /api/* never reaches this router — it has its own JSON 404.
+  router.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    res.status(404).set('Cache-Control', 'no-cache');
+    return res.sendFile(path.join(PAGES_DIR, 'not-found.html'));
+  });
   return router;
 }
 

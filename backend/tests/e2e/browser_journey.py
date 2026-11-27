@@ -103,6 +103,17 @@ with sync_playwright() as p:
     check("E2E-03", "Register: success logs in, lands on Accounts with a welcome toast", "Welcome" in page.locator(".toast").first.inner_text())
     check("E2E-04", "Accounts: empty state shown for a new user", page.locator(".state").count() == 1)
 
+    # Re-check after Phase 7 (defect D-06): without any account a transaction cannot be saved, so
+    # the form must say so and must not offer a Save button that only leads to "Must be a number."
+    page.goto(f"{BASE}/transactions")
+    page.wait_for_selector(".state")
+    page.click("#add-transaction")
+    page.wait_for_selector("#transaction-modal.show")
+    check("E2E-34", "No accounts yet: the transaction form shows 'You need an account first' and Save is disabled",
+          page.locator("#no-accounts-hint").is_visible() and page.locator("#transaction-form button[type=submit]").is_disabled())
+    page.goto(f"{BASE}/accounts")
+    page.wait_for_selector(".state")
+
     def add_account(name, currency, opening):
         page.click("#add-account")
         page.wait_for_selector("#account-modal.show")
@@ -249,6 +260,26 @@ with sync_playwright() as p:
     page.wait_for_selector(".toast >> text=Password changed")
     check("E2E-19", "Profile: password changed", True)
 
+    # Re-check after Phase 7 (defects D-04, D-05): budgets keep their own currency when the main
+    # currency changes, so the page text must not claim otherwise, and copying last month's UZS
+    # budget must never create a USD budget with the same number (UZS 50,000 is not USD 50,000).
+    page.select_option("#p-currency", "USD")
+    page.click("#profile-form button[type=submit]")
+    page.wait_for_selector(".toast >> text=Profile saved")
+    page.goto(f"{BASE}/budgets?month=2026-11")
+    page.wait_for_selector(".budget-status")
+    intro = text(page, "#budget-intro")
+    check("E2E-32", "Main currency now USD: the UZS budget is unchanged and the page does not say only USD counts",
+          "UZS 50,000.00" in text(page, "#budgets-list") and "Only expenses in USD" not in intro, intro)
+    page.goto(f"{BASE}/budgets?month=2026-12")
+    page.wait_for_selector(".state")
+    page.click("text=Copy last month's budgets")
+    page.wait_for_selector(".toast")
+    page.wait_for_timeout(800)
+    december = text(page, "#budgets-list")
+    check("E2E-33", "Copying last month's UZS budget never creates a USD budget with the same number",
+          "USD 50,000.00" not in december, december[:120])
+
     page.click(".ft-navbar .dropdown-toggle")
     page.click("text=Log out")
     page.wait_for_url("**/login")
@@ -310,6 +341,29 @@ with sync_playwright() as p:
         all_csp += [c for c in csp_log if c.startswith(f"[{label}]")]
         check(f"E2E-{27 if label == 'desktop' else 28}", f"{label}: no CSP violations on any page", not all_csp, json.dumps(all_csp))
         ctx.close()
+
+    # Re-check after Phase 7: the smallest common phone width (320 px). The page itself never scrolled
+    # sideways, but the transactions table was 33 px wider than its box, hiding part of the amount
+    # and the Edit/Delete buttons behind a horizontal scroll inside the table.
+    ctx = browser.new_context(viewport={"width": 320, "height": 700})
+    page = ctx.new_page()
+    watch(page, "narrow")
+    page.goto(f"{BASE}/login")
+    page.fill("#email", "demo@fintrack.test")
+    page.fill("#password", "DemoPass123")
+    page.click("button[type=submit]")
+    page.wait_for_url("**/dashboard")
+    too_wide = []
+    for name in ("transactions", "accounts"):
+        page.goto(f"{BASE}/{name}")
+        page.wait_for_selector("tbody tr")
+        widths = page.evaluate("""() => [...document.querySelectorAll('table')].map(t => {
+            const box = t.closest('.table-responsive') || t.parentElement;
+            return [t.scrollWidth, box.clientWidth]; })""")
+        too_wide += [f"{name}: table {w}px in a {b}px box" for w, b in widths if w > b + 1]
+    check("E2E-35", "Phone width 320px: tables fit their box (amounts and Edit/Delete visible without sideways scrolling)",
+          not too_wide, "; ".join(too_wide))
+    ctx.close()
 
     browser.close()
 

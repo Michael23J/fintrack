@@ -72,4 +72,19 @@ describe('static assets', () => {
     expect((await request(app).get('/css/..%2F..%2Fbackend%2Fpackage.json')).status).toBe(404);
     expect((await request(app).get('/vendor/bootstrap/package.json')).status).toBe(404);
   });
+
+  // Re-check after Phase 7: a mistyped address showed Express's bare "Cannot GET /foo" page,
+  // with no FinTrack layout and no way back.
+  test('PAGE-08 an unknown page gets FinTrack\'s own 404 page (status 404, strict CSP, link home); /api keeps JSON', async () => {
+    const res = await request(app).get('/no-such-page');
+    expect(res.status).toBe(404);
+    expect(res.headers['content-type']).toMatch(/text\/html/);
+    expect(res.text).toContain('Page not found');
+    expect(res.text).toContain('href="/"');
+    expect(res.text).not.toContain('Cannot GET');
+    expect(res.headers['content-security-policy']).toContain("script-src 'self'");
+    const api = await request(app).get('/api/no-such-route');
+    expect(api.status).toBe(404);
+    expect(api.headers['content-type']).toMatch(/application\/json/);
+  });
 });

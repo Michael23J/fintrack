@@ -18,6 +18,8 @@ An account is anywhere you keep money: cash, a card, a bank account, savings.
 - **Add account:** give it a name, a type, a currency and an **opening balance** (what it held when you started tracking; it can be negative, e.g. for a credit card).
 - The **balance** is always worked out as *opening balance + income − expenses*.
 - **Archive** an account you no longer use. Its history stays and it disappears from forms. Use **Show archived** to see it again.
+  An archived account's money is **not** included in the dashboard's *Total balance* (only active accounts are), so
+  archive an account once it is empty — or restore it to count it again.
 - An account with transactions **cannot be deleted**, only archived, so your history is never lost by accident.
 - An account's currency cannot be changed after it has transactions.
 

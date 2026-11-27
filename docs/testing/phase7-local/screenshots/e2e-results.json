@@ -1,7 +1,7 @@
 {
-  "passed": 32,
+  "passed": 36,
   "failed": 0,
-  "total": 32,
+  "total": 36,
   "results": [
     {
       "id": "E2E-01",
@@ -24,6 +24,12 @@
     {
       "id": "E2E-04",
       "description": "Accounts: empty state shown for a new user",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-34",
+      "description": "No accounts yet: the transaction form shows 'You need an account first' and Save is disabled",
       "passed": true,
       "detail": ""
     },
@@ -136,6 +142,18 @@
       "detail": ""
     },
     {
+      "id": "E2E-32",
+      "description": "Main currency now USD: the UZS budget is unchanged and the page does not say only USD counts",
+      "passed": true,
+      "detail": "Spending limits for November 2026. Each budget counts only expenses in its own currency; new budgets use your main currency (USD)."
+    },
+    {
+      "id": "E2E-33",
+      "description": "Copying last month's UZS budget never creates a USD budget with the same number",
+      "passed": true,
+      "detail": "No budgets for December 2026 yet.\n\nAdd budget\nCopy last month's budgets"
+    },
+    {
       "id": "E2E-20",
       "description": "After logout, protected pages redirect to login",
       "passed": true,
@@ -188,6 +206,12 @@
       "description": "mobile: no CSP violations on any page",
       "passed": true,
       "detail": "[]"
+    },
+    {
+      "id": "E2E-35",
+      "description": "Phone width 320px: tables fit their box (amounts and Edit/Delete visible without sideways scrolling)",
+      "passed": true,
+      "detail": ""
     },
     {
       "id": "E2E-29",

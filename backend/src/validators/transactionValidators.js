@@ -1,4 +1,6 @@
-const { z, id, moneyString, transactionDate, dateFilter, atLeastOneField } = require('./common');
+const {
+  z, id, requiredId, moneyString, transactionDate, dateFilter, atLeastOneField,
+} = require('./common');
 const { categoryType } = require('./categoryValidators');
 
 const description = z.string().trim().max(255, 'Description must be at most 255 characters.')
@@ -7,8 +9,8 @@ const description = z.string().trim().max(255, 'Description must be at most 255 
 // The transaction "type" is NOT sent by the client: it is taken from the chosen
 // category, so an "income" category can never produce an expense by mistake.
 const createTransactionBody = z.object({
-  accountId: id,
-  categoryId: id,
+  accountId: requiredId('Choose an account.'),
+  categoryId: requiredId('Choose a category.'),
   amount: moneyString(),
   occurredOn: transactionDate,
   description: description.nullish(),

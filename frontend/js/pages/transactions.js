@@ -59,8 +59,12 @@ function writeUrlState(query) {
 
 function signedAmount(tx) {
   const sign = tx.type === 'income' ? '+' : '−';
+  // Keep the sign glued to the currency code (  = no-break space) and allow the only line
+  // break between the code and the number, which Intl joins with a no-break space. Wrapping only
+  // happens on the smallest phones (app.css, max-width 359.98px): "− UZS" / "330,000.00".
+  const money = formatMoney(tx.amount, tx.currency).replace(' ', ' ');
   return el('span', { className: `money fw-semibold ${tx.type === 'income' ? 'money-income' : 'money-expense'}` },
-    `${sign} ${formatMoney(tx.amount, tx.currency)}`);
+    `${sign} ${money}`);
 }
 
 function renderRows(items) {
@@ -183,6 +187,8 @@ function openForm(tx) {
   document.getElementById('transaction-modal-title').textContent = tx ? 'Edit transaction' : 'Add transaction';
   const activeAccounts = accounts.filter((a) => !a.archived || (tx && a.id === tx.account.id));
   document.getElementById('no-accounts-hint').classList.toggle('d-none', activeAccounts.length > 0);
+  // Without an account nothing can be saved, so don't offer a Save button that can only fail (D-06).
+  form.querySelector('button[type=submit]').disabled = activeAccounts.length === 0;
   // New transaction: preselect an account in the user's main currency, so amounts typed
   // in UZS don't silently land in a USD account just because it comes first alphabetically.
   const defaultAccount = activeAccounts.find((a) => a.currency === baseCurrency) || activeAccounts[0];
