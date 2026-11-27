@@ -52,6 +52,12 @@ const MUTATIONS = [
     find: "if (err.code === 'UNAUTHENTICATED') {", replace: 'if (false) {',
     test: 'tests/integration/auth.test.js', name: 'AUTH-17',
   },
+  {
+    id: 'M-07', protects: 'Phase 8: no secret written into render.yaml',
+    file: '../render.yaml',
+    find: 'generateValue: true', replace: 'value: my-hard-coded-session-secret',
+    test: 'tests/unit/deploy-config.test.js', name: 'CFG-01',
+  },
 ];
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');

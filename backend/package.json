@@ -5,7 +5,7 @@
   "description": "FinTrack — personal finance management API and web server",
   "main": "server.js",
   "engines": {
-    "node": ">=20"
+    "node": ">=24 <25"
   },
   "scripts": {
     "start": "node server.js",
