@@ -15,7 +15,29 @@ const MIGRATIONS_DIR = path.join(__dirname, '..', '..', 'database', 'migrations'
 // Any constant number; stops two deploys from migrating at the same time.
 const ADVISORY_LOCK_ID = 727001;
 
+// The lock above is a SESSION-level advisory lock: it belongs to one database connection.
+// Neon's pooled address ("-pooler" in the host name) goes through PgBouncer in transaction
+// mode, which hands each statement to whichever server connection is free and does not
+// support session-level advisory locks (Neon docs, read 2026-11-28). The lock could then be
+// taken on one connection and "released" on another, and the next deploy would wait forever.
+// So migrations insist on the DIRECT address.
+function assertDirectConnection(connectionString) {
+  let host = '';
+  try {
+    host = new URL(connectionString).hostname;
+  } catch {
+    return; // not a URL we can read; createPool/pg report a clear error themselves
+  }
+  if (host.includes('-pooler.')) {
+    throw new Error(
+      'DATABASE_URL is a pooled ("-pooler") address. Migrations need the DIRECT connection string '
+        + '(Neon: Connect -> turn "Connection pooling" off).',
+    );
+  }
+}
+
 async function migrate({ connectionString, ssl, log = console.log }) {
+  assertDirectConnection(connectionString);
   const pool = createPool({ connectionString, ssl, max: 1 });
   const client = await pool.connect();
   try {
@@ -64,4 +86,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { migrate };
+module.exports = { migrate, assertDirectConnection };

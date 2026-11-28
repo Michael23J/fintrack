@@ -1,0 +1,47 @@
+# Switching the live service from the Render database to Neon (ADR-011) — 2026-11-28
+# Lines transcribed from the Render dashboard (service fintrack, Events and Logs pages), read by
+# Claude in Michael's Chrome at his request. Dashboard times are local (UTC+5); the JSON access-log
+# lines carry UTC. Blank lines are left out and the 8-line pg SECURITY WARNING is shortened to its
+# first line (it appears twice: once from the migrate process, once from the server process).
+# The connection string itself was never displayed or read.
+
+## Events
+Deploy started for d21b701 — "Environment updated by you" — November 28, 2026 at 11:50 PM
+Deploy live for d21b701 — November 28, 2026 at 11:51 PM
+
+## Logs (old instance 5rxqm, then the new instance btfc8)
+11:49:38 PM [5rxqm] {"time":"2026-11-28T18:49:38.402Z","method":"GET","path":"/api/health","status":200,"ms":1.8}
+11:50:40 PM         ==> Deploying...
+11:50:40 PM         ==> Setting WEB_CONCURRENCY=1 by default, based on available CPUs in the instance
+11:50:52 PM [btfc8] ==> Running 'cd backend && npm run migrate && npm start'
+11:50:53 PM [btfc8] > fintrack-backend@0.1.0 migrate
+11:50:53 PM [btfc8] > node scripts/migrate.js
+11:50:54 PM [btfc8] (node:87) Warning: SECURITY WARNING: The SSL modes 'prefer', 'require', and 'verify-ca' are treated as aliases for 'verify-full'. [...]
+11:50:54 PM [btfc8] Database is up to date.
+11:50:55 PM [btfc8] > fintrack-backend@0.1.0 start
+11:50:55 PM [btfc8] > node server.js
+11:50:59 PM [btfc8] (node:110) Warning: SECURITY WARNING: The SSL modes 'prefer', 'require', and 'verify-ca' are treated as aliases for 'verify-full'. [...]
+11:50:59 PM [btfc8] FinTrack (production) listening on port 10000
+11:51:00 PM [btfc8] {"time":"2026-11-28T18:51:00.053Z","method":"HEAD","path":"/","status":302,"ms":11.2}
+11:51:00 PM [btfc8] {"time":"2026-11-28T18:51:00.747Z","method":"GET","path":"/api/health","status":200,"ms":14.3}
+11:51:01 PM         ==> Your service is live 🎉
+11:51:02 PM         ==> Available at your primary URL https://fintrack-pp4j.onrender.com
+11:51:04 PM [btfc8] {"time":"2026-11-28T18:51:04.146Z","method":"GET","path":"/api/health","status":200,"ms":2.9}
+
+## What this shows (and what it does not)
+- The new instance started only after the environment change, ran the migrations, and passed the
+  health check (which queries the database) before traffic moved to it; the old instance served
+  until then.
+- The SECURITY WARNING is printed by pg-connection-string when DATABASE_URL contains
+  sslmode=require. The first deploy (render-deploy-log.txt, Render's internal URL) has no such
+  line, so the service now uses a different connection string — Neon's format.
+- "Database is up to date." means all 7 migrations already existed in that database: they were
+  applied from Michael's PC at 18:48 UTC (neon-connection-check.txt). On its own this would not
+  tell the two databases apart (the Render database was migrated too); the decisive check is
+  logging in as demo@fintrack.test, a user that exists only in the Neon database.
+
+## Decisive check — 2026-11-28, after the switch
+Michael logged in on https://fintrack-pp4j.onrender.com as demo@fintrack.test with the password he
+had chosen for the Neon seed, and reported in chat: "Kirdim, ishlayapti" (logged in, it works).
+Claude did not log in (no passwords are entered on the live site by Claude). The Render database
+never had this user, so the live service is reading the Neon database.

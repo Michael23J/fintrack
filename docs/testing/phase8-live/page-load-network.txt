@@ -1,0 +1,26 @@
+# Network requests of one dashboard page load on the LIVE site, logged in as Michael's own account
+# Captured 2026-11-28 with Claude in Chrome (read_network_requests) in Michael's Chrome, after Michael
+# had logged in himself. The tool lists method, URL and status only (no headers). The font URL's query
+# string was replaced with REDACTED by the tool. "pending" = still loading when the list was read.
+
+ 1. GET https://fintrack-pp4j.onrender.com/dashboard                                   200
+ 2. GET https://fintrack-pp4j.onrender.com/vendor/bootstrap/css/bootstrap.min.css         200
+ 3. GET https://fintrack-pp4j.onrender.com/vendor/bootstrap-icons/bootstrap-icons.min.css 200
+ 4. GET https://fintrack-pp4j.onrender.com/css/app.css                                     200
+ 5. GET https://fintrack-pp4j.onrender.com/vendor/bootstrap/js/bootstrap.bundle.min.js     200
+ 6. GET https://fintrack-pp4j.onrender.com/vendor/chart.js/chart.umd.min.js                200
+ 7. GET https://fintrack-pp4j.onrender.com/js/pages/dashboard.js                           200
+ 8. GET https://fintrack-pp4j.onrender.com/js/api.js                                       200
+ 9. GET https://fintrack-pp4j.onrender.com/js/layout.js                                    200
+10. GET https://fintrack-pp4j.onrender.com/js/format.js                                    200
+11. GET https://fintrack-pp4j.onrender.com/js/ui.js                                        200
+12. GET https://fintrack-pp4j.onrender.com/vendor/bootstrap-icons/fonts/bootstrap-icons.woff2?REDACTED  200
+13. GET https://fintrack-pp4j.onrender.com/api/auth/me                                     200
+14. GET https://fintrack-pp4j.onrender.com/api/dashboard/summary?month=2026-11             pending
+15. GET https://fintrack-pp4j.onrender.com/api/dashboard/analytics?month=2026-11&months=6  pending
+
+# What it shows: every file and API call comes from the same origin (no CDN), so the strict CSP
+# (script-src 'self') works on the real site; the page first asks /api/auth/me (session check),
+# then loads the dashboard data. Full request/response headers for anonymous calls are in
+# http-checks.txt; the authenticated cycle with the Secure session cookie is captured by Michael
+# in Chrome DevTools (see phase8-live-test-run.md).

@@ -58,6 +58,18 @@ const MUTATIONS = [
     find: 'generateValue: true', replace: 'value: my-hard-coded-session-secret',
     test: 'tests/unit/deploy-config.test.js', name: 'CFG-01',
   },
+  {
+    id: 'M-08', protects: 'Phase 8 (ADR-011): the database certificate is verified, not "encrypt only"',
+    file: 'src/config/database.js',
+    find: 'return { rejectUnauthorized: true };', replace: 'return { rejectUnauthorized: false };',
+    test: 'tests/unit/deploy-config.test.js', name: 'CFG-06',
+  },
+  {
+    id: 'M-09', protects: 'Phase 8 (ADR-011): migrations refuse a pooled address (session advisory lock)',
+    file: 'scripts/migrate.js',
+    find: "if (host.includes('-pooler.')) {", replace: 'if (false) {',
+    test: 'tests/unit/deploy-config.test.js', name: 'CFG-07',
+  },
 ];
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');

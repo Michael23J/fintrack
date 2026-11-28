@@ -109,6 +109,44 @@ Managed vs self-managed (e.g. a VPS with Nginx reverse proxy + Let's Encrypt + s
 | Cost | Free tier with limits | ~$4–6/month, no spin-down |
 | Free-tier risks | 15-min spin-down; Postgres expires after 30 days | None of these |
 
+## ADR-011 — Live database on Neon (free) instead of Render Postgres
+
+**Status:** Accepted — Michael chose option A on 2026-11-28 after the three options below were compared.
+
+**Context.** The first deploy (2026-11-28) used a free Render Postgres database created by the Blueprint.
+Render deletes free databases 30 days after creation (plus a 14-day grace period), so it would stop working
+around **2026-12-28** — but the live site must keep working for 2–3 months while the coursework is marked.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **A. Neon Free plan, AWS Frankfurt** | "Permanent (not a trial); no credit card required" (Neon pricing page, read 2026-11-28); 1 GB per project; Postgres 18; same city as the web service; publicly trusted certificate → the app can **verify** it | A second provider and account; the database is reached over the public internet (TLS) instead of Render's private network; the compute sleeps after 5 min idle (resumes "within a few hundred milliseconds" per Neon); 100 CU-hours per month; restore window only 6 hours, no scheduled backups |
+| B. Paid Render Postgres | Same provider, private network | Costs money every month and needs a payment card |
+| C. Re-create the free Render database every 30 days | Free | Manual work every month, all data lost each time, and the site could be broken on the marking day |
+
+**Choice:** A.
+
+**Consequences (each one is checked by a test or recorded as a limitation):**
+- `render.yaml` has no `databases:` section any more; `DATABASE_URL` is `sync: false` — pasted once into the
+  Render dashboard, never written in Git (CFG-01, CFG-05).
+- **TLS is now verified.** `DATABASE_SSL=true` means `rejectUnauthorized: true`, and Neon's own URL parameter
+  `sslmode=require` is treated by pg 8 as `verify-full` (CFG-06; mutation M-08). On Render's private network this was
+  impossible (self-signed certificates), so the move removes the earlier "certificate not verified" limitation.
+- **Direct, not pooled, connection string.** `scripts/migrate.js` holds a *session-level* advisory lock; Neon's
+  `-pooler` address uses PgBouncer in transaction mode, which does not support those locks (Neon docs). Migrations
+  therefore refuse a pooled address (CFG-07; mutation M-09). One app instance with `max: 10` connections is far
+  below the 105 direct connections Neon allows on its smallest compute.
+- Neon's URL also contains `channel_binding=require`. pg 8.23 does not read that parameter (it only has an
+  `enableChannelBinding` option, which we do not set), so the database login is SCRAM-SHA-256 **without** channel
+  binding — the password is still never sent in clear, and it travels inside the verified TLS connection.
+  Neon describes channel binding as optional.
+- Usage limit: the database compute runs only while something queries it. While the Render service is awake its
+  health check queries the database every few seconds (see the deploy log), so the database sleeps about 5 minutes
+  after the web service does (15 minutes idle). Check the monthly usage on Neon's dashboard; nothing about it is
+  claimed here without that evidence.
+- The old Render database is no longer used. Removing it from `render.yaml` does **not** delete it (Render docs:
+  "removing a definition from a Blueprint file does not delete the corresponding resource"); it expires on its own,
+  or Michael deletes it.
+
 ---
 
 ## Phase 2 decisions

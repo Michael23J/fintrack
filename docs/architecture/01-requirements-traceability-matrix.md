@@ -100,7 +100,7 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | SEC-14 | Safe error messages (no stack traces / SQL in prod) | M | 4 | Error handler hides internals when `NODE_ENV=production` | SEC-E01 (forced 500) | ✅ Verified |
 | SEC-15 | Generic login failure message (no user enumeration) | S | 4 | "Invalid email or password" for both cases | AUTH-11 | ✅ Verified |
 | SEC-16 | Audit logging of security events | S | 4 | `audit_logs` rows for login success/failure, password change, deletes | AUTH-13 | ✅ Verified |
-| SEC-17 | HTTPS in production + secure DB connection | M | 8 | Render TLS termination; `pg` SSL to Render Postgres | Simulated locally: SEC-P01–P03 (Secure cookie, HSTS, upgrade-insecure-requests); verify on Render in Phase 8 | 🟨 Designed |
+| SEC-17 | HTTPS in production + secure DB connection | M | 8 | Render TLS termination; `pg` TLS **with certificate verification** to Neon (ADR-011) | Simulated locally: SEC-P01–P03 (Secure cookie, HSTS, upgrade-insecure-requests). Live HTTPS/HSTS/301 checks: `docs/testing/phase8-live/http-checks.txt`. DB TLS settings: CFG-06 (mutation M-08); live connection to Neon still to be shown | 🟨 HTTPS checked live; DB TLS pending |
 
 ## 5. Frontend / UX requirements (prompt §9)
 
@@ -156,7 +156,7 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | ID | Requirement | Pri | Phase | Planned implementation | Status |
 |---|---|---|---|---|---|
 | DEP-01 | App + static frontend hosted | M | 8 | One Render Web Service (ADR-001) | 🟨 |
-| DEP-02 | PostgreSQL hosted | M | 8 | Render Postgres (note 30-day free expiry — see risks) | 🟨 |
+| DEP-02 | PostgreSQL hosted | M | 8 | Neon free plan, PostgreSQL 18, AWS Frankfurt (ADR-011), direct connection string (CFG-07). The first deploy used Render Postgres, which expires ~2026-12-28 | 🟨 |
 | DEP-03 | Env vars, migrations, HTTPS, CORS, logging in production | M | 8 | Render dashboard config + migration step | ⬜ |
 | DEP-04 | Live URL tested with real user journeys before claiming success | M | 8 | Journey checklist executed on live URL | ⬜ |
 

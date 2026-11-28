@@ -118,6 +118,7 @@ The "Won't" column is not weakness — it is scope control. Each item becomes a 
 - Free web services spin down after 15 minutes without traffic; the first request afterwards is slow (cold start).
 - Free Render Postgres databases expire 30 days after creation, with a 14-day grace period before deletion.
   → **Plan:** create the production database close to the submission/demo date, or budget for a paid instance; keep the migration + seed scripts so the DB can be recreated in minutes.
+  → **Resolved 2026-11-28 (ADR-011):** the live database moved to Neon's free plan, which does not expire.
 - The filesystem of a web service is ephemeral → nothing important may be stored on disk (sessions go in PostgreSQL).
 
 **Open items (cannot be decided without the official brief):**

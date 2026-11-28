@@ -17,13 +17,16 @@ flowchart LR
         subgraph WS["Web Service — Node.js process (listens on $PORT)"]
             EX["Express app<br/>static files + /api/*"]
         end
-        DB[("Render Postgres<br/>SSL connection")]
+    end
+
+    subgraph Neon["Neon (managed PostgreSQL, AWS Frankfurt) — ADR-011"]
+        DB[("PostgreSQL 18<br/>TLS, certificate verified")]
     end
 
     UI --> JS
     JS -- "HTTPS request<br/>JSON + session cookie" --> PX
     PX -- "HTTP to $PORT<br/>(X-Forwarded-Proto: https)" --> EX
-    EX -- "SQL over TLS (pg pool)" --> DB
+    EX -- "SQL over TLS (pg pool)<br/>direct connection" --> DB
     EX -- "JSON response" --> PX --> JS
     JS --> CH
 ```
@@ -194,7 +197,7 @@ fintrack/
 | DNS | `fintrack-xxxx.onrender.com` resolves to Render's edge |
 | TLS | Terminated at Render's edge; certificate managed by Render |
 | Proxy → app | Edge forwards plain HTTP to our process on `$PORT`; Express must `app.set('trust proxy', 1)` so `req.secure`, secure cookies and rate-limit IPs work correctly |
-| Database | Render Postgres, `DATABASE_URL` env var, SSL enabled in `pg` |
+| Database | ~~Render Postgres~~ → **Neon** free plan, AWS Frankfurt (ADR-011: free Render Postgres expires after 30 days). `DATABASE_URL` env var (direct connection string), TLS with certificate verification in `pg` |
 | Secrets | `SESSION_SECRET`, `DATABASE_URL` set in Render dashboard; never committed |
 | Migrations | Run `npm run migrate` as the pre-deploy/build step |
 

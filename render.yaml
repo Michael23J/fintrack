@@ -1,28 +1,23 @@
 # Render Blueprint for FinTrack (Phase 8) — the hosting setup written as code, so it can be
-# reviewed, versioned and re-created in minutes (e.g. when the free database expires).
+# reviewed, versioned and re-created in minutes.
 #
-# One free web service serves the API AND the frontend from the same origin (ADR-001, ADR-010),
-# plus one free PostgreSQL database in the SAME region, so the app reaches the database over
-# Render's private network instead of the public internet.
+# One free web service serves the API AND the frontend from the same origin (ADR-001, ADR-010).
+# The PostgreSQL database is NOT on Render: Render's free Postgres expires 30 days after it is
+# created, which is shorter than the marking period, so the database runs on Neon's free plan
+# (permanent, AWS Frankfurt — ADR-011). The first deploy (2026-11-28) still used a Render
+# database; see docs/deployment/deployment-guide.md for the move.
 #
 # Free-plan facts this file is built around (Render docs, read 2026-11-27):
 #  - free web services have no pre-deploy command, so migrations run at the start of the start
 #    command. That is safe: re-running applies nothing (test DB-S26) and a PostgreSQL advisory
-#    lock stops two instances from migrating at once (scripts/migrate.js);
+#    lock stops two instances from migrating at once (scripts/migrate.js, which therefore
+#    refuses Neon's pooled "-pooler" address — test CFG-07);
 #  - a free web service spins down after 15 minutes without traffic and takes about a minute to
-#    wake up; free Postgres expires 30 days after creation (14-day grace, then it is deleted)
-#    and has no backups.
+#    wake up.
 #
-# No secret is written in this file: Render generates SESSION_SECRET, and DATABASE_URL is taken
-# from the database resource below.
-
-databases:
-  - name: fintrack-db
-    plan: free
-    region: frankfurt
-    postgresMajorVersion: "18"
-    databaseName: fintrack
-    user: fintrack_user
+# No secret is written in this file: Render generates SESSION_SECRET, and DATABASE_URL (Neon's
+# direct connection string, which contains the database password) is pasted once into the
+# Render dashboard. "sync: false" means Render never takes that value from this file.
 
 services:
   - type: web
@@ -37,9 +32,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        fromDatabase:
-          name: fintrack-db
-          property: connectionString
+        sync: false
       - key: DATABASE_SSL
         value: "true"
       - key: SESSION_SECRET

@@ -1,0 +1,95 @@
+# Captured 2026-11-28T17:28:10Z from Michael's PC (Windows 11, curl 8.18.0)
+
+## 1. GET https://fintrack-pp4j.onrender.com/api/health
+HTTP/1.1 200 OK
+Date: Sat, 28 Nov 2026 17:28:11 GMT
+Content-Type: application/json; charset=utf-8
+Transfer-Encoding: chunked
+Connection: keep-alive
+Cache-Control: no-store
+content-security-policy: default-src 'self';script-src 'self';style-src 'self';img-src 'self' data:;font-src 'self';connect-src 'self';object-src 'none';base-uri 'self';form-action 'self';frame-ancestors 'none';upgrade-insecure-requests
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+etag: W/"41-61rj10KJtMRrBSvpbfwVt/Rdsjk"
+origin-agent-cluster: ?1
+ratelimit: "600-in-15min"; r=599; t=900
+ratelimit-policy: "600-in-15min"; q=600; w=900; pk=:NGJlNDI4M2ZhOTdj:
+referrer-policy: same-origin
+rndr-id: 85af621a-7660-42b7
+Server: cloudflare
+strict-transport-security: max-age=31536000; includeSubDomains
+vary: Accept-Encoding
+x-content-type-options: nosniff
+x-dns-prefetch-control: off
+x-download-options: noopen
+x-frame-options: SAMEORIGIN
+x-permitted-cross-domain-policies: none
+x-render-origin-server: Render
+x-xss-protection: 0
+cf-cache-status: DYNAMIC
+CF-RAY: a61b166d5fbbe75e-WAW
+alt-svc: h3=":443"; ma=86400
+
+{"status":"ok","database":"ok","time":"2026-11-28T17:28:11.172Z"}
+
+## 2. GET http://fintrack-pp4j.onrender.com/api/health (plain HTTP)
+HTTP/1.1 301 Moved Permanently
+Date: Sat, 28 Nov 2026 17:28:11 GMT
+Content-Type: text/html; charset=utf-8
+Content-Length: 80
+Connection: keep-alive
+Location: https://fintrack-pp4j.onrender.com/api/health
+cf-cache-status: DYNAMIC
+Server: cloudflare
+
+## 3. GET https://fintrack-pp4j.onrender.com/ (anonymous)
+HTTP/1.1 302 Found
+Content-Type: text/plain; charset=utf-8
+location: /login
+
+## 4. GET https://fintrack-pp4j.onrender.com/api/accounts (no session)
+HTTP/1.1 401 Unauthorized
+Content-Type: application/json; charset=utf-8
+{"error":{"code":"UNAUTHENTICATED","message":"You must be logged in."}}
+
+## 5. POST https://fintrack-pp4j.onrender.com/api/auth/login with Origin: https://evil.example (CSRF check, empty JSON body, no credentials)
+HTTP/1.1 403 Forbidden
+{"error":{"code":"ORIGIN_NOT_ALLOWED","message":"Cross-site requests are not allowed."}}
+
+## 6. GET https://fintrack-pp4j.onrender.com/no-such-page
+HTTP/1.1 404 Not Found
+  <title>Page not found · FinTrack</title>
+
+## 7. GET https://fintrack-pp4j.onrender.com/vendor/chart.js/chart.umd.min.js
+HTTP 200, 212619 bytes, text/javascript; charset=utf-8
+
+## 8. trust proxy check: POST https://fintrack-pp4j.onrender.com/api/auth/login with Origin: https://fintrack-pp4j.onrender.com (same origin), empty JSON body, no credentials
+#    Expect 400 (passes the same-origin CSRF check, then fails validation). 403 would mean the app thinks the request is plain http.
+HTTP/1.1 400 Bad Request
+{"error":{"code":"VALIDATION_ERROR","message":"The request contains invalid data.","details":[{"location":"body","field":"email","message":"Email is required."},{"location":"body","field":"password","message":"Password is required."}]}}
+
+## 9. TLS (curl -v, certificate and protocol lines)
+ALPN: curl offers http/1.1
+ALPN: server accepted http/1.1
+
+## 10. DNS (nslookup fintrack-pp4j.onrender.com)
+Non-authoritative answer:
+Server:  UnKnown
+Address:  fe80::62d2:ddff:fe6f:bf27
+
+Name:    gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net
+Addresses:  216.24.57.18
+	  216.24.57.16
+Aliases:  fintrack-pp4j.onrender.com
+	  gcp-us-west1-1.origin.onrender.com
+
+
+## 9b. TLS certificate (read with .NET SslStream from this PC, 2026-11-28T22:29:03+05:00)
+Protocol:        Tls13
+Cipher:          Aes256 256 bit
+Subject:         CN=onrender.com
+Issuer:          CN=WE1, O=Google Trust Services, C=US
+Valid from:      2026-11-20 02:53
+Valid until:     2027-02-18 03:53
+SubjectAltName:  DNS Name=onrender.com, DNS Name=*.onrender.com
+Chain trusted by Windows: True

@@ -1,0 +1,14 @@
+# Neon connection check — run by Michael from his PC with scratchpad helper prepare-neon.ps1,
+# using the app's own createPool (src/config/database.js, DATABASE_SSL=true). Only non-secret
+# facts are printed; the connection string itself is never shown or saved.
+
+checked at (UTC):      2026-11-28T18:48:21.837Z
+node / pg:             v24.14.1 / 8.23.1
+PostgreSQL version:    18.7 (3190d2f)
+host region:           eu-central-1
+pooled (-pooler) host: no
+TLS:                   TLSv1.3 TLS_AES_256_GCM_SHA384
+certificate verified:  yes
+certificate subject:   *.c-9.eu-central-1.aws.neon.tech
+certificate issuer:    Let's Encrypt / YR2
+certificate valid to:  Feb 10 17:41:41 2027 GMT

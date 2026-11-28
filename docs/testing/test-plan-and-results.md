@@ -117,7 +117,8 @@ Overall coverage is in section 9. Gaps that remain, and why:
 - **Production-only branches** (`app.js` trust proxy, `security.js` HSTS / `upgrade-insecure-requests`,
   `session.js` Secure cookie, `env.js` SESSION_SECRET length check) are exercised by SEC-P01…P04, but in a
   **child process**, which the coverage tool does not measure — so the percentages under-report them.
-- `config/database.js` — the TLS branch (`DATABASE_SSL=true`) only runs against Render Postgres (Phase 8).
+- `config/database.js` — the TLS branch (`DATABASE_SSL=true`) only runs against the hosted database (Phase 8;
+  since ADR-011 that is Neon, and the Phase 8 deployment tests cover the TLS settings).
 - `services/accountService.js` — the safety-net branch for a transaction inserted *between* the "has
   transactions?" check and the delete (a race between two requests) never ran.
 - `services/dashboardService.js` — default-month branches; the UI always sends `month`.

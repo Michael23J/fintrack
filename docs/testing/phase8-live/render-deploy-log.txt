@@ -1,0 +1,35 @@
+# First deploy of the fintrack Blueprint on Render — log lines copied from the Render dashboard
+# (service fintrack, deploy dep-dc5gti95efls73fg9b30, commit d21b701, 2026-11-28; trigger: Blueprint).
+# Only these lines were selected from the page; nothing was edited. Two lines the browser extension
+# replaced with "[BLOCKED: Cookie/query string data]" are left out.
+
+==> Using Node.js version 24.22.3 via backend/package.json
+==> Docs on specifying a Node.js version: https://render.com/docs/node-version
+==> Installing Node.js version 24.22.3...
+added 103 packages, and audited 104 packages in 1s
+found 0 vulnerabilities
+==> Uploading build...
+==> Uploaded in 2.1s. Compression took 0.6s
+==> Build successful 🎉
+==> Deploying...
+==> Setting WEB_CONCURRENCY=1 by default, based on available CPUs in the instance
+> node scripts/migrate.js
+applied  001_create_users.sql
+applied  002_create_accounts.sql
+applied  003_create_categories.sql
+applied  004_create_transactions.sql
+applied  005_create_budgets.sql
+applied  006_create_audit_logs.sql
+applied  007_create_sessions_and_balance_view.sql
+7 migration(s) applied.
+> node server.js
+FinTrack (production) listening on port 10000
+{"time":"2026-11-28T17:27:08.251Z","method":"GET","path":"/api/health","status":200,"ms":6}
+{"time":"2026-11-28T17:27:08.254Z","method":"GET","path":"/api/health","status":200,"ms":2}
+==> Your service is live 🎉
+==> Available at your primary URL https://fintrack-pp4j.onrender.com
+{"time":"2026-11-28T17:27:13.259Z","method":"GET","path":"/api/health","status":200,"ms":6.2}
+{"time":"2026-11-28T17:27:18.248Z","method":"GET","path":"/api/health","status":200,"ms":2.2}
+{"time":"2026-11-28T17:27:18.254Z","method":"GET","path":"/api/health","status":200,"ms":1.8}
+{"time":"2026-11-28T17:27:23.262Z","method":"GET","path":"/api/health","status":200,"ms":5.4}
+{"time":"2026-11-28T17:27:28.255Z","method":"GET","path":"/api/health","status":200,"ms":2.3}
