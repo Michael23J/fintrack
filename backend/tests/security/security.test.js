@@ -1,6 +1,6 @@
 // Phase 4 security tests. Each test attacks the API the way a real attacker would
 // and checks the configured protection actually works — not just that a library
-// is installed (prompt §8).
+// is installed.
 const request = require('supertest');
 const { pool } = require('../../src/config/db');
 const { createApp } = require('../../src/app');

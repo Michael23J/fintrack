@@ -98,5 +98,5 @@ Even with this bug, `window.__xss` stayed unset: the injected `onerror` handler 
 
 - Only Chromium was used (no Firefox/Safari run).
 - Accessibility was checked by structure (labels, `aria-*`, keyboard-reachable controls, table alternatives for charts), **not** by a screen-reader session or an automated WCAG audit tool.
-- Run on the cloud workspace, not yet on Michael's PC or on Render.
+- Run in a separate (cloud) development environment, not yet on the final development PC or on Render.
 - Screenshots in `phase5-screenshots/` are from the seeded demo user (synthetic data).

@@ -106,13 +106,11 @@ The "Won't" column is not weakness — it is scope control. Each item becomes a 
 
 ## 8. Restrictions and constraints identified
 
-**From the instruction document:**
+**Project constraints:**
 1. **Fixed stack:** Node.js, Express, PostgreSQL with `pg`, HTML/CSS/JS, Bootstrap 5, Fetch API, Chart.js. No React, no ORM-based replacement for `pg`, no MongoDB.
 2. **Not a real banking system** — must never claim to move money.
-3. **Integrity rules:** no fabricated test results, screenshots, network captures, deployment status, Git history, references, user feedback or performance figures.
-4. **Report:** 2,000–2,500 words, 8 sections, real references, AI-use acknowledgement per university rules.
-5. **Process:** phases in order; no uncontrolled "build everything" step; confirm before destructive operations.
-6. **Networking evidence** must come from the *deployed* app.
+3. **Report:** 2,000–2,500 words, 8 sections, real references, AI-use acknowledgement per university rules.
+4. **Networking evidence** must come from the *deployed* app.
 
 **From the hosting platform (Render, checked 2026-11-23):**
 - Free web services spin down after 15 minutes without traffic; the first request afterwards is slow (cold start).

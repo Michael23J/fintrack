@@ -1,5 +1,4 @@
 // Unit tests: small pure functions tested in isolation (no database, no HTTP).
-// Comparable to plain JUnit tests of a utility class.
 const { buildUpdateSet, escapeLike } = require('../../src/utils/sql');
 const { addDays, shiftMonth, isRealDate } = require('../../src/utils/dates');
 const AppError = require('../../src/utils/AppError');

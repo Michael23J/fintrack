@@ -1,4 +1,4 @@
-// Centralised error handling (like @ControllerAdvice in Spring).
+// Centralised error handling.
 // Every error thrown or rejected anywhere in a route ends up here and becomes the
 // standard JSON shape: { "error": { "code", "message", "details"? } }.
 const env = require('../config/env');

@@ -53,19 +53,19 @@ flowchart TB
     CF["config/<br/>env, db pool, session"] -.used by.-> RP
 ```
 
-| Layer | Responsibility | Must NOT do | Spring Boot equivalent |
-|---|---|---|---|
-| `routes/` | Map `POST /api/accounts` to a controller function; attach middleware | Contain logic | `@RequestMapping` / `@PostMapping` annotations |
-| `middleware/` | Cross-cutting steps run before/after handlers | Business rules | Servlet `Filter`, `HandlerInterceptor`, Spring Security filter chain |
-| `validators/` | Describe valid request shapes (Zod) | Touch the DB | Bean Validation on DTOs (`@NotNull`, `@Positive`) + `@Valid` |
-| `controllers/` | Translate HTTP ⇄ service calls; choose status code | Write SQL | `@RestController` methods |
-| `services/` | Business rules, ownership checks, DB transactions | Know about `req`/`res` | `@Service` + `@Transactional` |
-| `repositories/` | Run SQL with `pg` | Make business decisions | `@Repository` with `JdbcTemplate` (not JPA — we write SQL by hand) |
-| `middleware/errorHandler` | Turn errors into consistent JSON | Leak stack traces in prod | `@ControllerAdvice` + `@ExceptionHandler` |
+| Layer | Responsibility | Must NOT do |
+|---|---|---|
+| `routes/` | Map `POST /api/accounts` to a controller function; attach middleware | Contain logic |
+| `middleware/` | Cross-cutting steps run before/after handlers | Business rules |
+| `validators/` | Describe valid request shapes (Zod) | Touch the DB |
+| `controllers/` | Translate HTTP ⇄ service calls; choose status code | Write SQL |
+| `services/` | Business rules, ownership checks, DB transactions | Know about `req`/`res` |
+| `repositories/` | Run SQL with `pg` | Make business decisions |
+| `middleware/errorHandler` | Turn errors into consistent JSON | Leak stack traces in prod |
 
-**Important difference from Java:** there is no dependency-injection container. Modules are wired with plain `require()`/exports. A service simply imports its repository. This is simpler, but it means testing with fakes needs explicit parameters or Jest mocks instead of `@MockBean`.
+**Wiring:** there is no dependency-injection container. Modules are wired with plain `require()`/exports; a service simply imports its repository. Tests replace dependencies through explicit parameters or Jest mocks.
 
-**Second difference:** Node runs your JavaScript on **one thread** with an event loop. Database calls are asynchronous (`await pool.query(...)`), so while one request waits for PostgreSQL, the same thread serves other requests. Spring MVC (classic) uses a thread per request instead. Consequence: CPU-heavy work (e.g. bcrypt) must be the async version so it does not block everyone — `bcrypt.hash()` (async) not `bcrypt.hashSync()`.
+**Concurrency:** Node runs JavaScript on **one thread** with an event loop. Database calls are asynchronous (`await pool.query(...)`), so while one request waits for PostgreSQL, the same thread serves other requests. Consequence: CPU-heavy work (e.g. bcrypt) must be the async version so it does not block everyone — `bcrypt.hash()` (async) not `bcrypt.hashSync()`.
 
 ## 3. Life of one request — "create a transaction"
 
@@ -188,7 +188,7 @@ fintrack/
   README.md
 ```
 
-`app.js` vs `server.js` split: tests import `app` and send requests with Supertest without opening a real port. In Spring terms, it is like `@SpringBootTest` + `MockMvc` vs actually running the JAR.
+`app.js` vs `server.js` split: tests import `app` and send requests with Supertest without opening a real port.
 
 ## 7. Deployment topology (planned — verified in Phase 8)
 

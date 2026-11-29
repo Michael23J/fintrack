@@ -1,5 +1,4 @@
-// Reusable Zod building blocks. Think of them as Bean Validation annotations
-// (@NotBlank, @Positive, @Pattern...) that you can combine into request schemas.
+// Reusable Zod building blocks, combined into the request schemas of each route.
 const { z } = require('zod');
 const { SUPPORTED_CURRENCIES } = require('../config/currencies');
 const { isRealDate, todayUtc, addDays } = require('../utils/dates');

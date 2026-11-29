@@ -8,7 +8,7 @@ Criteria key: Sec = security, Perf = performance, Main = maintainability, Scal =
 
 ## ADR-001 — Serve frontend and API from one Express service (same origin)
 
-**Status:** Proposed
+**Status:** Accepted
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -20,7 +20,7 @@ Criteria key: Sec = security, Perf = performance, Main = maintainability, Scal =
 
 ## ADR-002 — Server-side sessions (stored in PostgreSQL) instead of JWT
 
-**Status:** Proposed
+**Status:** Accepted
 
 | Criterion | Server-side session (`express-session` + `connect-pg-simple`) | JWT in HttpOnly cookie | JWT in `localStorage` |
 |---|---|---|---|
@@ -38,7 +38,7 @@ Criteria key: Sec = security, Perf = performance, Main = maintainability, Scal =
 
 ## ADR-003 — Raw SQL with `pg` + hand-written SQL migrations (no ORM)
 
-**Status:** Proposed
+**Status:** Accepted
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -50,19 +50,19 @@ Migrations: plain numbered `.sql` files run by a ~40-line `migrate.js` that reco
 
 ## ADR-004 — Validation with Zod
 
-**Status:** Proposed
+**Status:** Accepted
 Options: `express-validator` (Express-specific chains), Joi (mature, heavier), **Zod** (schema objects, small, also converts types e.g. `"12"` → `12`), hand-written checks (duplicated, error-prone).
-**Choice:** Zod — a schema reads like a Java DTO with Bean Validation annotations, and one generic `validate(schema)` middleware serves every route.
+**Choice:** Zod — declarative, composable schemas, and one generic `validate(schema)` middleware serves every route.
 **Trade-off:** one more dependency; DB constraints remain the final safety net (defence in depth: validation in the API **and** constraints in the DB).
 
 ## ADR-005 — Express 5
 
-**Status:** Proposed
-Express 5 automatically passes errors from rejected `async` handlers to the error middleware, which removes the need for `try/catch` in every controller or an `asyncHandler` wrapper (prompt §5: "unhandled asynchronous errors"). Express 4 would need a wrapper. Risk: some older tutorials show Express 4 syntax — know the difference.
+**Status:** Accepted
+Express 5 automatically passes errors from rejected `async` handlers to the error middleware, which removes the need for `try/catch` in every controller or an `asyncHandler` wrapper. Express 4 would need a wrapper. Risk: some older tutorials show Express 4 syntax — know the difference.
 
 ## ADR-006 — Account balance is calculated, not stored
 
-**Status:** Proposed
+**Status:** Accepted
 `balance = opening_balance + SUM(income amounts) − SUM(expense amounts)` for that account.
 
 | Option | Pros | Cons |
@@ -74,14 +74,14 @@ Express 5 automatically passes errors from rejected `async` handlers to the erro
 
 ## ADR-007 — Multi-currency without conversion
 
-**Status:** Proposed
+**Status:** Accepted
 Each account has one currency (ISO 4217 code). Transactions inherit it from their account. Totals are **grouped by currency** — never summed across currencies. Budgets are in the user's base currency and only count expenses from accounts in that currency.
 **Why not convert?** Needs a live exchange-rate source, historical rates per date, and rounding rules — complexity without a stated requirement, and an external dependency that could fail.
 **Accepted limitation:** a user with USD and UZS accounts sees two totals, and USD spending is not counted against a UZS budget. Documented as known limitation + future work.
 
 ## ADR-008 — Categories are per-user, seeded at registration
 
-**Status:** Proposed
+**Status:** Accepted
 | Option | Pros | Cons |
 |---|---|---|
 | Global system categories (`user_id NULL`) + user categories | No duplicated rows | Every query needs "owned OR global" logic; users can't rename system ones; ownership checks get harder |
@@ -91,13 +91,13 @@ Each account has one currency (ISO 4217 code). Transactions inherit it from thei
 
 ## ADR-009 — Testing with Jest + Supertest against a real test database
 
-**Status:** Proposed
-Alternatives: Node's built-in `node:test` (no dependency, less familiar tooling), Mocha + Chai. Jest is the most documented and resembles JUnit (`describe`/`test` ≈ test class/`@Test`).
+**Status:** Accepted
+Alternatives: Node's built-in `node:test` (no dependency, less familiar tooling), Mocha + Chai. Jest is widely documented and bundles the test runner, assertions and coverage.
 Integration tests hit a **separate** PostgreSQL database (`fintrack_test`), reset before each run — mocking the DB would hide exactly the bugs (constraints, SQL errors) we most need to find.
 
 ## ADR-010 — Hosting on Render (managed PaaS)
 
-**Status:** Proposed — permitted per instruction document; confirm against the brief.
+**Status:** Accepted
 Managed vs self-managed (e.g. a VPS with Nginx reverse proxy + Let's Encrypt + systemd + self-installed Postgres):
 
 | Criterion | Render (managed) | Self-managed VPS |
@@ -111,7 +111,7 @@ Managed vs self-managed (e.g. a VPS with Nginx reverse proxy + Let's Encrypt + s
 
 ## ADR-011 — Live database on Neon (free) instead of Render Postgres
 
-**Status:** Accepted — Michael chose option A on 2026-11-28 after the three options below were compared.
+**Status:** Accepted (2026-11-28), after the three options below were compared.
 
 **Context.** The first deploy (2026-11-28) used a free Render Postgres database created by the Blueprint.
 Render deletes free databases 30 days after creation (plus a 14-day grace period), so it would stop working
@@ -145,7 +145,7 @@ around **2026-12-28** — but the live site must keep working for 2–3 months w
   claimed here without that evidence.
 - The old Render database is no longer used. Removing it from `render.yaml` does **not** delete it (Render docs:
   "removing a definition from a Blueprint file does not delete the corresponding resource"); it expires on its own,
-  or Michael deletes it.
+  or it is deleted in the dashboard.
 
 ---
 
