@@ -1,0 +1,37 @@
+# Graceful shutdown on Render (WS-04) — before and after the start-command change, 2026-11-28/29
+# Lines transcribed from the Render dashboard (service fintrack: Logs search, Blueprint Syncs page),
+# read in the project owner's browser with a browser-automation tool (Claude in Chrome). Dashboard
+# times are local (UTC+5). The words in brackets are Render's instance labels.
+
+## Before: start command "cd backend && npm run migrate && npm start"
+Logs searched for "SIGTERM" and for "closing" over the last 2 days (read 2026-11-29 ~15:40 local):
+no matching lines. Over the same period "listening" matched 8 instance starts:
+  Nov 28 10:27:04 PM [gbc5p]   11:34:34 PM [5rxqm]   11:50:59 PM [btfc8]   11:57:18 PM [7w9rq]
+  Nov 29 12:16:55 AM [nhjln]   (one more start)       03:23:51 PM [hv9lb]   03:24:09 PM [xv26g]
+So instances were replaced repeatedly, but server.js never logged its SIGTERM handler.
+Process IDs in the warnings printed by the two Node processes of one start (instance btfc8):
+migrate node:87, server node:110 — the server was started later, as a separate process.
+
+## Change: commit 4fdf6f9 — startCommand "cd backend && npm run migrate && exec node server.js"
+04:10:11 PM [pjjvv] ==> Running 'cd backend && npm run migrate && npm start'      (Auto-Deploy of 4fdf6f9,
+                                                                                    old service setting)
+Blueprint Syncs page: sync "4fdf6f9", details: "Update web service fintrack start command to
+cd backend && npm run migrate && exec node server.js" (no other change listed), followed by:
+04:11:07 PM [rwckv] ==> Running 'cd backend && npm run migrate && exec node server.js'
+04:11:09 PM [rwckv] Database is up to date.
+04:11:13 PM [rwckv] FinTrack (production) listening on port 10000
+Process IDs in the pg warnings of this start: migrate node:86, server node:73 — the server now has
+the lower ID of the shell it replaced, which is what "exec" does.
+Logs searched for "SIGTERM" after pjjvv was replaced: no matching lines (pjjvv used the old command).
+
+## After: manual deploy to replace rwckv (owner's approval; "Manually deployed by you via Dashboard",
+## 04:16:43 PM)
+04:17:07 PM [44hlp] ==> Running 'cd backend && npm run migrate && exec node server.js'
+04:17:14 PM [44hlp] FinTrack (production) listening on port 10000
+04:17:18 PM [rwckv] SIGTERM received: closing HTTP server and database pool...
+
+## What this shows
+- With "exec node server.js", Render's SIGTERM reaches the Node process: the old instance ran its
+  shutdown handler (close the HTTP server, then the database pool) after the new instance was live.
+- With the previous command no shutdown line appeared in 2 days, which is consistent with the signal
+  not reaching Node through the shell/npm chain; that cause was not observed directly.

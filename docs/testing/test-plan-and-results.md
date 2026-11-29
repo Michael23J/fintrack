@@ -136,7 +136,7 @@ Overall coverage is in section 9. Gaps that remain, and why:
 | Session expiry after 2 h of inactivity | ⬜ Not tested in real time | E2E-23 deletes the session to simulate expiry; the 2-hour timer itself is configuration (`env.sessionMaxAgeMs`). |
 | "Current month" around midnight | ⬜ Not tested | The server uses UTC; Tashkent is UTC+5, so between 00:00 and 05:00 local time on the 1st the "current month" is still the previous one (documented limitation). |
 | Rate limiter across restarts / instances | Known limitation | Counters are in memory: a restart clears them and two instances would not share them. |
-| Startup checks and graceful shutdown | Startup: automated since Phase 8. Shutdown: observed locally only | Startup checks: see the Phase 8 test run §1. Ctrl+C on this PC printed `SIGINT received: closing HTTP server and database pool...`; on Render no shutdown line appeared in the logs, so SIGTERM handling there is not confirmed. |
+| Startup checks and graceful shutdown | Covered since Phase 8 | Startup checks are automated (Phase 8 test run §1). Shutdown: Ctrl+C on this PC printed `SIGINT received: closing HTTP server and database pool...`; on Render the SIGTERM line appears in the live logs since the start command uses `exec node server.js` (Phase 8 test run, LIVE-21). |
 | Dependency vulnerabilities | Manual only | `npm audit --omit=dev`: 0 vulnerabilities on 2026-11-25; 18 moderate in dev-only packages (Jest chain). No automated scanning. |
 | Test data | Side effect | Each browser-journey run registers a throw-away user (`e2e.*@test.dev`) in the **development** database; the walkthrough in section 8 added `manual.check.1125@test.dev` and `manual.check.1125b@test.dev`. They are not cleaned up. `resilience_check.py` adds "Slow …" accounts to the demo user (removed by `npm run seed`). |
 
@@ -329,7 +329,7 @@ Status is computed from the results above: ✅ every listed check passed on this
 | WS-01 | Start command, Node version pinned |  | ➖ No automated test | Live deploy log: Node 24.22.3 from engines, migrations then server (LIVE-01) — docs/testing/phase8-live-test-run.md. |
 | WS-02 | Port binding via process.env.PORT |  | ➖ No automated test | Observed on this PC ("listening on port 3000") and on Render ("listening on port 10000", LIVE-01). |
 | WS-03 | Startup checks (DB reachable, env vars) |  | ➖ No automated test | Not automated in the Phase 7 run above; automated since Phase 8 (startup tests, mutations M-10/M-11) — docs/testing/phase8-live-test-run.md §1. |
-| WS-04 | Graceful shutdown |  | ➖ No automated test | Observed on this PC: Ctrl+C printed "SIGINT received: closing HTTP server and database pool...". Windows cannot send SIGTERM to Node for an automated test; Render in Phase 8. |
+| WS-04 | Graceful shutdown |  | ➖ No automated test | Observed on this PC: Ctrl+C printed "SIGINT received: closing HTTP server and database pool...". Windows cannot send SIGTERM to Node for an automated test. On Render the SIGTERM line appears in the live logs since Phase 8 (LIVE-21, docs/testing/phase8-live-test-run.md). |
 | WS-05 | Production logging without secrets | LOG-01, LOG-02, LOG-03, LOG-04, SEC-P04 | ✅ PASS (5) | Found defect D-01. Mutations M-04, M-05. |
 | WS-06 | Health check endpoint | MISC-01, MISC-03, MISC-04 | ✅ PASS (3) | Mutation M-03. |
 | WS-07 | Managed vs self-managed hosting comparison |  | ➖ No automated test | Document or report item — not testable by an automated test. |

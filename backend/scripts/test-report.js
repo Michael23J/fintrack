@@ -114,7 +114,7 @@ const TRACE = [
   ['WS-01', 'Start command, Node version pinned', [], 'Live deploy log: Node 24.22.3 from engines, migrations then server (LIVE-01) — docs/testing/phase8-live-test-run.md.'],
   ['WS-02', 'Port binding via process.env.PORT', [], 'Observed on this PC ("listening on port 3000") and on Render ("listening on port 10000", LIVE-01).'],
   ['WS-03', 'Startup checks (DB reachable, env vars)', [], 'Not automated in the Phase 7 run above; automated since Phase 8 (startup tests, mutations M-10/M-11) — docs/testing/phase8-live-test-run.md §1.'],
-  ['WS-04', 'Graceful shutdown', [], 'Observed on this PC: Ctrl+C printed "SIGINT received: closing HTTP server and database pool...". Windows cannot send SIGTERM to Node for an automated test; Render in Phase 8.'],
+  ['WS-04', 'Graceful shutdown', [], 'Observed on this PC: Ctrl+C printed "SIGINT received: closing HTTP server and database pool...". Windows cannot send SIGTERM to Node for an automated test. On Render the SIGTERM line appears in the live logs since Phase 8 (LIVE-21, docs/testing/phase8-live-test-run.md).'],
   ['WS-05', 'Production logging without secrets', ['LOG-01', 'LOG-02', 'LOG-03', 'LOG-04', 'SEC-P04'], 'Found defect D-01. Mutations M-04, M-05.'],
   ['WS-06', 'Health check endpoint', ['MISC-01', 'MISC-03', 'MISC-04'], 'Mutation M-03.'],
   ['WS-07', 'Managed vs self-managed hosting comparison', [], NOT_TESTABLE],

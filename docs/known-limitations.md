@@ -31,8 +31,7 @@ guarantee. Each item links to where it is explained in detail. Status as of 2026
 | No real backups | Neon Free: restore window up to 6 hours, one manual snapshot, no scheduled backups — not suitable for real users' money records | [Deployment guide §5](deployment/deployment-guide.md) |
 | Monthly compute allowance | Neon Free: 100 CU-hours per project per month; when used up, the database is suspended until the next month | [Deployment guide §5](deployment/deployment-guide.md) |
 | Database traffic crosses the public internet | Render (Frankfurt) → Neon (AWS Frankfurt) over TLS with a verified certificate, not a private network | [ADR-011](architecture/04-decision-log.md) |
-| Graceful shutdown not confirmed on Render | `server.js` closes the server and the pool on SIGTERM (seen locally with SIGINT), but no shutdown line appeared in the Render logs while instances were replaced | [Phase 8 test run](testing/phase8-live-test-run.md) |
-| Blueprint sync after removing the Render database | The service redeployed, but no Blueprint sync was recorded; the unused Render database is still listed until it expires | [Phase 8 test run §4](testing/phase8-live-test-run.md) |
+| Unused Render database still listed | Removing it from `render.yaml` does not delete it; it stays in the Blueprint until it expires or is deleted | [Phase 8 test run §4](testing/phase8-live-test-run.md) |
 
 ## 4. Testing
 

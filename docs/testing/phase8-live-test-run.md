@@ -42,13 +42,13 @@ expectation. How the platform pieces fit together is explained in
 | LIVE-18 | Session cookie on HTTPS | `fintrack.sid` marked `Secure`, `HttpOnly`, `SameSite=Lax` | — (JavaScript and the browser extension cannot see these attributes; needs Chrome DevTools → Application → Cookies, by the owner) | ⏳ PENDING | — |
 | LIVE-19 | Authenticated requests with the session cookie | protected page and API answer 200 | owner's Chrome session: `GET /dashboard` 200 (302 without a session), `GET /api/auth/me` 200 with the security headers | ✅ PASS | `auth-browser-session.txt` |
 | LIVE-20 | Logout ends the session on the server | logout 204, the old cookie → 401 | not run on the live site: the old cookie cannot be read from the browser (HttpOnly), and the capture script needs the demo password; the same behaviour is covered locally by AUTH-15 | ➖ NOT RUN (live) | test plan, AUTH-15 |
+| LIVE-21 | Graceful shutdown on Render (WS-04) | when an instance is replaced it logs `SIGTERM received: closing HTTP server and database pool...` | before the change: no such line in 2 days (8 instance starts); after the start command became `… && exec node server.js` (commit `4fdf6f9`): `[rwckv] SIGTERM received: closing HTTP server and database pool...` 4 s after the new instance was listening | ✅ PASS | `graceful-shutdown-log.txt` |
 
 ## 3. Not run (and why)
 
 | Item | Why not |
 |---|---|
 | Full browser journey (`tests/e2e/browser_journey.py`) against the live URL | It registers users and types passwords on the live site; not run. |
-| SIGTERM graceful shutdown on Render (WS-04) | Not confirmed: the Render logs of 2026-11-28/29 (searched for `SIGTERM` and `closing`) show 8 instance starts (`listening on port 10000`) but no shutdown line. A possible cause — the start command runs Node through a shell and npm, which may not pass SIGTERM on — has not been verified. |
 | Load / performance testing | Out of scope; no performance claims are made. |
 | Screen-reader check (MAN-X1) | Needs a person (see the test plan §8). |
 
@@ -57,6 +57,6 @@ expectation. How the platform pieces fit together is explained in
 
 - **Blueprint sync:** after the push that removed the Render database from `render.yaml`, the service redeployed
   through its own Auto-Deploy, but no Blueprint sync was recorded although *Auto Sync* was "Yes"; the unused Render
-  database `fintrack-db` is still listed (it expires ~2026-12-28). Cause unknown — recorded, not guessed.
+  database `fintrack-db` is still listed (it expires ~2026-12-28). A later push that changed the start command (`4fdf6f9`, 2026-11-29) did produce a sync listing only that change, so the earlier push most likely had nothing a sync could apply (removing a resource does not delete it; `sync: false` values are ignored).
 - The project owner's own account, registered on 2026-11-28 while the Render database was in use, does not exist in
   the Neon database (expected after the move; the demo account was seeded instead).

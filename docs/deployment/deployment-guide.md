@@ -79,7 +79,8 @@ sent to the login page once (defect D-03 fix). Running `migrate` again later is 
    from step 1 stays. *Observed on 2026-11-28 (commit `06f9ab4`, now `05d3bc8`):* the push redeployed the service (trigger
    "Auto-Deploy") and `DATABASE_URL` kept the Neon value, but no new entry appeared in the Blueprint's *Syncs*
    list although *Auto Sync* was "Yes" — the Blueprint page still listed `fintrack-db`
-   (`docs/testing/phase8-live/render-neon-switch-log.txt`).
+   (`docs/testing/phase8-live/render-neon-switch-log.txt`). A later push that changed the start command (`4fdf6f9`) did
+   produce a sync listing only that change, so the earlier one most likely had nothing to apply.
    *Why this order:* the new code verifies the database certificate. Render's internal database uses self-signed
    certificates, so the new code could not connect to it — if the push came first, that deploy would fail its
    health check and Render would keep the previous version running until step 1 is done.
@@ -96,6 +97,7 @@ sent to the login page once (defect D-03 fix). Running `migrate` again later is 
 | Render: a free web service **spins down after 15 minutes** without traffic; waking up takes **about a minute** | Open the site a minute before a demo. The first request after a pause is slow — not a performance problem of the app. |
 | Render: 750 free instance hours per workspace per month | Enough for one service running all month. |
 | Render: no SSH/shell; files written at runtime are lost on restart/redeploy | Nothing is stored on disk: sessions and data are in PostgreSQL (ADR-002). |
+| When a deploy replaces an instance, the old one receives SIGTERM (seen in the live logs) | The start command ends with `exec node server.js`, so Node itself receives the signal and `server.js` closes the HTTP server and the database pool (`docs/testing/phase8-live/graceful-shutdown-log.txt`). |
 | Neon Free is permanent, no card; 1 GB storage per project | Our demo data is far below 1 GB. |
 | Neon: the compute **scales to zero after 5 minutes** idle (fixed on Free) and resumes "within a few hundred milliseconds" | While the Render service is awake, its health check keeps the database awake; both sleep when nobody uses the site. |
 | Neon: 100 CU-hours per project per month (≈ 400 h at 0.25 CU); above that the compute is suspended until the next month | Check *Usage* on Neon's dashboard now and then. |
