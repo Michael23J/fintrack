@@ -45,8 +45,8 @@ describe('render.yaml and package.json', () => {
     expect(yaml).toMatch(/healthCheckPath: \/api\/health\n/); // the endpoint itself is tested by MISC-01/03/04
   });
 
-  test('CFG-04 migrations run before the server starts; build installs production dependencies only', () => {
-    expect(yaml).toMatch(/startCommand: cd backend && npm run migrate && npm start\n/);
+  test('CFG-04 migrations run before the server starts, Node replaces the shell (so it receives SIGTERM); build installs production dependencies only', () => {
+    expect(yaml).toMatch(/startCommand: cd backend && npm run migrate && exec node server\.js\n/);
     expect(yaml).toMatch(/buildCommand: cd backend && npm ci --omit=dev\n/);
     expect(pkg.scripts.migrate).toBe('node scripts/migrate.js');
     expect(pkg.scripts.start).toBe('node server.js');

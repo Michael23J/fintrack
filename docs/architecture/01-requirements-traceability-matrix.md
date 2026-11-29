@@ -131,7 +131,7 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 
 | ID | Requirement | Pri | Phase | Planned implementation | Status |
 |---|---|---|---|---|---|
-| WS-01 | Start command, Node version pinned | M | 8 | `npm run migrate && npm start`; `engines.node` → Render used Node 24.22.3 (LIVE-01); CFG-02/CFG-04 | ✅ Verified (live) |
+| WS-01 | Start command, Node version pinned | M | 8 | `npm run migrate && exec node server.js`; `engines.node` → Render used Node 24.22.3 (LIVE-01); CFG-02/CFG-04 | ✅ Verified (live) |
 | WS-02 | Port binding via `process.env.PORT` | M | 3 | server.js uses PORT: 3000 locally, 10000 on Render (LIVE-01) | ✅ Verified (live) |
 | WS-03 | Startup checks (DB reachable, required env vars present) | S | 3 | env.js required vars + DB check before listen; automated: MISC-05, MISC-06 (mutations M-10, M-11) — [phase8-live-test-run](../testing/phase8-live-test-run.md) | ✅ Verified |
 | WS-04 | Graceful shutdown (SIGTERM closes server + pool) | S | 8 | SIGTERM handled; SIGINT (Ctrl+C) observed closing server + pool on this PC 2026-11-25; on Render no shutdown line in two days of logs (8 instance starts) — not confirmed ([phase8-live-test-run](../testing/phase8-live-test-run.md)) | 🟦 Implemented |

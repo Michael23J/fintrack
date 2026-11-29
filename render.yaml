@@ -15,6 +15,11 @@
 #  - a free web service spins down after 15 minutes without traffic and takes about a minute to
 #    wake up.
 #
+# The server is started with "exec node server.js", not "npm start": exec replaces the shell with
+# Node, so that the SIGTERM Render sends before stopping an instance reaches server.js, which then
+# closes the HTTP server and the database pool (WS-04). With "npm start" no shutdown line ever
+# appeared in the Render logs (2026-11-28/29).
+#
 # No secret is written in this file: Render generates SESSION_SECRET, and DATABASE_URL (Neon's
 # direct connection string, which contains the database password) is pasted once into the
 # Render dashboard. "sync: false" means Render never takes that value from this file.
@@ -26,7 +31,7 @@ services:
     plan: free
     region: frankfurt
     buildCommand: cd backend && npm ci --omit=dev
-    startCommand: cd backend && npm run migrate && npm start
+    startCommand: cd backend && npm run migrate && exec node server.js
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV

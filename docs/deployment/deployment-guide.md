@@ -24,7 +24,7 @@ Browser ──HTTPS──▶ Render edge (TLS termination, proxy) ──HTTP─�
 |---|---|---|
 | Web service `fintrack` | `plan: free`, `region: frankfurt`, `runtime: node` | One service serves API **and** pages → same origin, no CORS (ADR-001) |
 | Build | `cd backend && npm ci --omit=dev` | Exact versions from `package-lock.json`; no test tools in production |
-| Start | `cd backend && npm run migrate && npm start` | Free services have **no pre-deploy command**; migrations are safe to repeat (DB-S26) and locked against parallel runs |
+| Start | `cd backend && npm run migrate && exec node server.js` | Free services have **no pre-deploy command**; migrations are safe to repeat (DB-S26) and locked against parallel runs. `exec` makes Node replace the shell, so the SIGTERM Render sends before stopping an instance reaches the shutdown handler in `server.js` |
 | Health check | `/api/health` | Render routes traffic only to an instance that answers 2xx/3xx within 5 s; our endpoint also checks the database (503 when it is down) |
 | Node.js | `engines.node: ">=24 <25"` in `backend/package.json` | Render picks the version from `engines` when no `NODE_VERSION`/`.node-version` exists |
 | Database | Neon free plan, PostgreSQL 18, AWS Europe Central 1 (Frankfurt) | Does not expire; same city as the web service (ADR-011) |
