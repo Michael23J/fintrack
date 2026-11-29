@@ -13,7 +13,7 @@ axe-core JSON) by `backend/scripts/test-report.js` — no result in this documen
 
 | In scope | Out of scope (and why) |
 |---|---|
-| REST API (31 endpoints), business rules, validation, ownership | Real bank connections / real money — FinTrack is a tracker only |
+| REST API (29 endpoints), business rules, validation, ownership | Real bank connections / real money — FinTrack is a tracker only |
 | PostgreSQL schema: constraints, view, indexes, migrations, transactions | Load and performance testing — no performance claims are made |
 | Security controls: sessions, cookies, CSRF, CORS, headers, rate limits, SQLi, XSS | Penetration testing by a third party |
 | Frontend pages in a real browser: journeys, errors, resilience, accessibility rules | Browsers other than Chrome; real phones (only a 375 px viewport) |
