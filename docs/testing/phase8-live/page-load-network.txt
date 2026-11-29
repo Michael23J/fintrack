@@ -1,6 +1,6 @@
-# Network requests of one dashboard page load on the LIVE site, logged in as Michael's own account
-# Captured 2026-11-28 with Claude in Chrome (read_network_requests) in Michael's Chrome, after Michael
-# had logged in himself. The tool lists method, URL and status only (no headers). The font URL's query
+# Network requests of one dashboard page load on the LIVE site, logged in as the project owner's
+# account (Render database at that time). Captured 2026-11-28 with a browser-automation tool (Claude in
+# Chrome, read_network_requests) in the owner's browser, after the owner had logged in. The tool lists method, URL and status only (no headers). The font URL's query
 # string was replaced with REDACTED by the tool. "pending" = still loading when the list was read.
 
  1. GET https://fintrack-pp4j.onrender.com/dashboard                                   200
@@ -22,5 +22,5 @@
 # What it shows: every file and API call comes from the same origin (no CDN), so the strict CSP
 # (script-src 'self') works on the real site; the page first asks /api/auth/me (session check),
 # then loads the dashboard data. Full request/response headers for anonymous calls are in
-# http-checks.txt; the authenticated cycle with the Secure session cookie is captured by Michael
-# in Chrome DevTools (see phase8-live-test-run.md).
+# http-checks.txt; authenticated request/response cycles are in
+# auth-browser-session.txt (see phase8-live-test-run.md).

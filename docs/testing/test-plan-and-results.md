@@ -46,7 +46,7 @@ tests that existed before Phase 7 all passed without any change.
 | Resilience | What the user sees when the network or API fails | Playwright | `tests/e2e/resilience_check.py` |
 | Accessibility | WCAG 2.0/2.1 A + AA rules on 9 views | axe-core in Playwright | `tests/e2e/accessibility_audit.py` |
 | Mutation check | The important tests really fail when the protection is removed | `backend/scripts/mutation-check.js` | — |
-| Manual | Things a script cannot judge (feel, keyboard, screen reader) | Michael, in a browser | Section 8 |
+| Manual | Things a script cannot judge (feel, keyboard, screen reader) | A person, in a browser | Section 8 |
 
 **Test ID prefixes:** `AUTH` `ACC` `CAT` `TX` `BUD` `DASH` `USR` `MISC` (API) · `OWN` (ownership) · `DB-S` (database) ·
 `SEC-H/RL/C/X/S/E/P` (headers, rate limit, CORS, CSRF, injection, errors, production) · `PAGE` (pages and static files) ·
@@ -101,7 +101,7 @@ final code: the results in section 9 are from those final runs.
 
 ### 5.3 Re-check after the first commit (2026-11-27)
 
-At Michael's request everything was checked again on the committed code: all automated suites first
+Everything was checked again on the committed code: all automated suites first
 (all passed), then an **exploratory session** in the browser aimed at what no script covered yet — editing
 and deleting transactions, archiving/restoring and renaming accounts, renaming categories, deleting a
 profile, a brand-new user with no data, an empty month, "Show as table", unknown addresses, the browser's
@@ -145,8 +145,8 @@ Overall coverage is in section 9. Gaps that remain, and why:
 Start the server (`npm run dev` in `backend/`), open <http://localhost:3000>, log in as
 `demo@fintrack.test` / `DemoPass123` unless the step says otherwise.
 
-**Who ran it and how (2026-11-25):** at Michael's request the checklist was walked through by **Claude**
-(AI assistant) in the Claude desktop app's built-in browser (Chromium), clicking and typing like a user,
+**Who ran it and how (2026-11-25):** the checklist was walked through by an **AI assistant (Claude)**
+in a built-in Chromium browser, clicking and typing like a user,
 while reading the page, the network log and the server log. Every number shown on a page was compared
 with a direct SQL query on the development database. This is an agent-run walkthrough, **not** a test by
 a human user: judgements such as "the focus ring is visible" are Claude's observations, and MAN-X1 (screen
@@ -202,7 +202,7 @@ logged in) exposed defect **D-03** (section 5.1), now fixed.
 | O-7 | Re-check 5.3 | Archiving an account that still holds money removes that money from the dashboard's *Total balance* (documented in the API reference: "Balances exclude archived accounts"), which can surprise a user. | Kept as designed; the user guide now says so explicitly. A future option: warn when archiving a non-empty account. |
 | O-8 | Re-check 5.3 | The Budgets page keeps the month in the URL (`?month=2026-12`); the Dashboard does not, so reloading the dashboard returns to the current month. | Minor inconsistency, not changed. |
 
-### 8.2 O-1 and O-2 fixed (at Michael's request)
+### 8.2 O-1 and O-2 fixed
 
 Measuring the validators before the change showed the problem was wider than the two cases seen in the
 browser: Zod runs **every** check and reports every failure, so `"abc"` got two amount messages,
@@ -294,7 +294,7 @@ Status is computed from the results above: ✅ every listed check passed on this
 | API-08 | API documentation |  | ➖ No automated test | Document or report item — not testable by an automated test. |
 | SEC-01 | bcrypt password hashing | AUTH-02, SEC-S08 | ✅ PASS (2) |  |
 | SEC-02 | Session management | AUTH-10, AUTH-12, AUTH-15, AUTH-16, AUTH-17, USR-04, USR-06, E2E-23 | ✅ PASS (8) | AUTH-17: a session whose user no longer exists is destroyed (defect D-03, mutation M-06). |
-| SEC-03 | Secure cookies | SEC-X04, SEC-P01, SEC-P02 | ✅ PASS (3) | Mutation M-02. HTTPS proxy simulated with X-Forwarded-Proto; Render itself in Phase 8. |
+| SEC-03 | Secure cookies | SEC-X04, SEC-P01, SEC-P02 | ✅ PASS (3) | Mutation M-02. HTTPS proxy simulated with X-Forwarded-Proto; live Set-Cookie check (LIVE-18) pending — docs/testing/phase8-live-test-run.md. |
 | SEC-04 | Authentication vs authorisation | AUTH-14, OWN-01, OWN-02, OWN-03, OWN-04, OWN-05, OWN-06 | ✅ PASS (17) |  |
 | SEC-05 | Cross-user access blocked | OWN-01, OWN-02, OWN-03, OWN-04, OWN-05, OWN-06, DB-S10, DB-S11 | ✅ PASS (18) |  |
 | SEC-06 | SQL injection prevention | SEC-S01, SEC-S02, SEC-S03, SEC-S04, TX-13, ACC-09 | ✅ PASS (13) |  |
@@ -308,7 +308,7 @@ Status is computed from the results above: ✅ every listed check passed on this
 | SEC-14 | Safe error messages | SEC-E01, MISC-03 | ✅ PASS (2) |  |
 | SEC-15 | Generic login failure message | AUTH-11, E2E-21 | ✅ PASS (2) |  |
 | SEC-16 | Audit logging of security events | AUTH-13 | ✅ PASS (1) |  |
-| SEC-17 | HTTPS in production + secure DB connection | SEC-P01, SEC-P02, SEC-P03 | ✅ PASS (3) | Proxy simulated only. Real certificate, HSTS and DB SSL: Needs the live Render deployment — NOT RUN (Phase 8). |
+| SEC-17 | HTTPS in production + secure DB connection | SEC-P01, SEC-P02, SEC-P03 | ✅ PASS (3) | Live: TLS 1.3 certificate, HSTS, HTTP→HTTPS 301 (LIVE-03…05); app→Neon TLS with the certificate verified (LIVE-13) — docs/testing/phase8-live-test-run.md. |
 | UI-01 | Seven pages | PAGE-02, PAGE-03, PAGE-04 | ✅ PASS (11) |  |
 | UI-02 | Bootstrap 5 + vanilla JS + Fetch API | PAGE-05, PAGE-06 | ✅ PASS (8) |  |
 | UI-03 | Responsive navigation and layout | E2E-25, E2E-26, E2E-35 | ✅ PASS (3) | E2E-35: tables fit at 320 px (D-08). |
@@ -319,15 +319,15 @@ Status is computed from the results above: ✅ every listed check passed on this
 | UI-08 | Chart.js visualisations | E2E-15, DASH-01, DASH-02 | ✅ PASS (3) | The browser check only proves the charts render; their numbers are checked through the API (DASH-01/02). |
 | UI-09 | Frontend genuinely connected to backend | E2E-14, E2E-16 | ✅ PASS (2) |  |
 | NET-01 | Client–server architecture explained |  | ➖ No automated test | Document or report item — not testable by an automated test. |
-| NET-02 | HTTP vs HTTPS, TLS |  | ➖ No automated test | Needs the live Render deployment — NOT RUN (Phase 8). |
-| NET-03 | DNS resolution |  | ➖ No automated test | Needs the live Render deployment — NOT RUN (Phase 8). |
-| NET-04 | IP addresses and ports |  | ➖ No automated test | Needs the live Render deployment — NOT RUN (Phase 8). |
-| NET-05 | Real request/response cycles |  | ➖ No automated test | Needs the live Render deployment — NOT RUN (Phase 8). |
+| NET-02 | HTTP vs HTTPS, TLS |  | ➖ No automated test | Live evidence LIVE-03…05, LIVE-13 — docs/testing/phase8-live-test-run.md. |
+| NET-03 | DNS resolution |  | ➖ No automated test | Live nslookup (LIVE-06) — docs/testing/phase8-live-test-run.md. |
+| NET-04 | IP addresses and ports |  | ➖ No automated test | Public 443/80 vs PORT 10000 on Render (LIVE-01) — docs/testing/phase8-live-test-run.md. |
+| NET-05 | Real request/response cycles |  | ➖ No automated test | Live cycles: anonymous (LIVE-02, 07–11) and authenticated from the browser session of the project owner (LIVE-19) — docs/testing/phase8-live-test-run.md. |
 | NET-06 | Statelessness + authentication across requests | AUTH-10, AUTH-15 | ✅ PASS (2) | Behaviour tested; the explanation belongs in the report. |
 | NET-07 | Origins and CORS | SEC-C01, SEC-C02, SEC-X01, SEC-X02 | ✅ PASS (4) |  |
-| NET-08 | Hosting, reverse proxy, TLS termination | SEC-P01, SEC-P02 | ✅ PASS (2) | Proxy simulated locally. Needs the live Render deployment — NOT RUN (Phase 8). |
-| WS-01 | Start command, Node version pinned |  | ➖ No automated test | Needs the live Render deployment — NOT RUN (Phase 8). |
-| WS-02 | Port binding via process.env.PORT |  | ➖ No automated test | Observed on this PC ("listening on port 3000"); Render in Phase 8. |
+| NET-08 | Hosting, reverse proxy, TLS termination | SEC-P01, SEC-P02 | ✅ PASS (2) | Proxy simulated locally; trust proxy proven on the live site (LIVE-10) — docs/testing/phase8-live-test-run.md. |
+| WS-01 | Start command, Node version pinned |  | ➖ No automated test | Live deploy log: Node 24.22.3 from engines, migrations then server (LIVE-01) — docs/testing/phase8-live-test-run.md. |
+| WS-02 | Port binding via process.env.PORT |  | ➖ No automated test | Observed on this PC ("listening on port 3000") and on Render ("listening on port 10000", LIVE-01). |
 | WS-03 | Startup checks (DB reachable, env vars) |  | ➖ No automated test | Not automated: server.js exits when SELECT 1 fails; env.js throws on a missing variable (code review only). |
 | WS-04 | Graceful shutdown |  | ➖ No automated test | Observed on this PC: Ctrl+C printed "SIGINT received: closing HTTP server and database pool...". Windows cannot send SIGTERM to Node for an automated test; Render in Phase 8. |
 | WS-05 | Production logging without secrets | LOG-01, LOG-02, LOG-03, LOG-04, SEC-P04 | ✅ PASS (5) | Found defect D-01. Mutations M-04, M-05. |
@@ -338,10 +338,10 @@ Status is computed from the results above: ✅ every listed check passed on this
 | TST-03 | Security tests | all 70 security checks | ✅ PASS (70) |  |
 | TST-04 | Integration tests | all 75 integration checks | ✅ PASS (75) |  |
 | TST-05 | Test log: expected vs actual, defects, retests |  | ➖ No automated test | This document. |
-| DEP-01 | App + static frontend hosted |  | ➖ No automated test | Needs the live Render deployment — NOT RUN (Phase 8). |
-| DEP-02 | PostgreSQL hosted |  | ➖ No automated test | Needs the live Render deployment — NOT RUN (Phase 8). |
-| DEP-03 | Production env vars, migrations, HTTPS, CORS, logging |  | ➖ No automated test | Needs the live Render deployment — NOT RUN (Phase 8). |
-| DEP-04 | Live URL tested with real journeys |  | ➖ No automated test | Needs the live Render deployment — NOT RUN (Phase 8). |
+| DEP-01 | App + static frontend hosted |  | ➖ No automated test | Live: LIVE-01, 02, 07, 11, 12 — docs/testing/phase8-live-test-run.md. |
+| DEP-02 | PostgreSQL hosted |  | ➖ No automated test | Neon (ADR-011): LIVE-13…16 — docs/testing/phase8-live-test-run.md. |
+| DEP-03 | Production env vars, migrations, HTTPS, CORS, logging |  | ➖ No automated test | Live: LIVE-01, 03–05, 09, 10, 15 — docs/testing/phase8-live-test-run.md. |
+| DEP-04 | Live URL tested with real journeys |  | ➖ No automated test | Owner registered, logged in and used the live site (LIVE-16, LIVE-19); scripted browser journey on the live URL NOT RUN yet. |
 | DOC-01 | Project documentation set |  | ➖ No automated test | Document or report item — not testable by an automated test. |
 | REP-01 | Report |  | ➖ No automated test | Document or report item — not testable by an automated test. |
 | REP-02 | Critical evaluation |  | ➖ No automated test | Document or report item — not testable by an automated test. |

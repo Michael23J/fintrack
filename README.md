@@ -17,7 +17,7 @@ Coventry University coursework project. A full-stack web app for recording perso
 | 5. Frontend (7 pages) | Done |
 | 6. Full-stack integration | Done — 212 tests, 30 browser + 8 resilience checks, 0 accessibility violations |
 | 7. Testing & debugging | Done (2026-11-25, on Windows 11 / PostgreSQL 18.3 / Node 24.14.1) — re-checked 2026-11-27: 249/249 Jest tests, 36/36 browser + 8/8 resilience checks in Chrome, 0 accessibility violations, 6/6 mutation checks; 8 defects found and fixed (D-01…D-08). Checklist walkthrough: 27/29 as expected, usability notes O-1…O-8 (2 fixed), screen-reader step not run |
-| 8. Deployment (Render) | Next |
+| 8. Deployment | Live at **https://fintrack-pp4j.onrender.com** — Render web service (Frankfurt) + Neon PostgreSQL 18 (AWS Frankfurt), see ADR-010/ADR-011. 256/256 Jest + 9/9 mutation checks; live checks in the Phase 8 test run (authenticated capture pending) |
 | 9–11 | Not started |
 
 ## Documentation
@@ -35,6 +35,9 @@ Coventry University coursework project. A full-stack web app for recording perso
 - [User guide](docs/user-guide.md)
 - [How the frontend calls the API](docs/api/frontend-endpoint-map.md)
 - [Phase 6 test run (unit, coverage, accessibility, resilience)](docs/testing/phase6-test-run.md)
+- [Deployment guide (Render + Neon)](docs/deployment/deployment-guide.md)
+- [Networking and hosting on the live site](docs/deployment/networking-evidence.md)
+- [Phase 8 test run (live site)](docs/testing/phase8-live-test-run.md)
 - [**Test plan and results** (Phase 7 — the single test document)](docs/testing/test-plan-and-results.md)
 
 ## Local setup

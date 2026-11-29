@@ -1,0 +1,64 @@
+# Authenticated requests on the LIVE site, from the project owner's own Chrome session — 2026-11-29
+# The owner was already logged in (own account, not the demo). A browser-automation tool (Claude in
+# Chrome) opened https://fintrack-pp4j.onrender.com/dashboard in a new tab of that browser and read:
+#  (a) the network list (read_network_requests: method, URL, status only — no headers are given), and
+#  (b) one fetch('/api/auth/me') run inside the page, returning status, response headers and two fields.
+# The session cookie is sent by the browser itself; it is HttpOnly, so neither the page script nor the tool
+# can see its value or attributes. The owner's name and email are left out on purpose. Five header lines
+# were replaced by the browser extension with "[BLOCKED: Cookie/query string data]" and are left out.
+# Browser-extension URLs (chrome-extension://...) from the owner's other extensions are left out.
+
+## (a) Network list of one dashboard load (read 2026-11-29 ~10:02 UTC)
+ 1. GET https://fintrack-pp4j.onrender.com/dashboard                                     200
+ 2. GET https://fintrack-pp4j.onrender.com/vendor/bootstrap/css/bootstrap.min.css           200
+ 3. GET https://fintrack-pp4j.onrender.com/vendor/bootstrap-icons/bootstrap-icons.min.css   200
+ 4. GET https://fintrack-pp4j.onrender.com/css/app.css                                       200
+ 5. GET https://fintrack-pp4j.onrender.com/vendor/bootstrap/js/bootstrap.bundle.min.js       200
+ 6. GET https://fintrack-pp4j.onrender.com/vendor/chart.js/chart.umd.min.js                  200
+ 7. GET https://fintrack-pp4j.onrender.com/js/pages/dashboard.js                             200
+ 8. GET https://fintrack-pp4j.onrender.com/js/api.js                                         200
+ 9. GET https://fintrack-pp4j.onrender.com/js/layout.js                                      200
+10. GET https://fintrack-pp4j.onrender.com/js/format.js                                      200
+11. GET https://fintrack-pp4j.onrender.com/js/ui.js                                          200
+12. GET https://fintrack-pp4j.onrender.com/vendor/bootstrap-icons/fonts/bootstrap-icons.woff2?REDACTED  200
+13. GET https://fintrack-pp4j.onrender.com/api/auth/me                                       200
+14. GET https://fintrack-pp4j.onrender.com/api/dashboard/summary?month=2026-11               pending
+15. GET https://fintrack-pp4j.onrender.com/api/dashboard/analytics?month=2026-11&months=6    pending
+("pending" = still loading when the list was read.) Without a session, GET /dashboard answers 302 -> /login
+(http-checks.txt §3); here it answered 200, so the browser's cookie was accepted by the server.
+
+## (b) fetch('/api/auth/me') inside the page
+status: 200
+selected body fields: createdAt "2026-11-28T18:54:34.736Z", baseCurrency "UZS" (not the demo account)
+response headers (as returned to the page script):
+  cache-control: no-store
+  cf-cache-status: DYNAMIC
+  cf-ray: a620c7875f7ba0cf-WAW
+  content-encoding: br
+  content-length: 120
+  content-security-policy: default-src 'self';script-src 'self';style-src 'self';img-src 'self' data:;font-src 'self';connect-src 'self';object-src 'none';base-uri 'self';form-action 'self';frame-ancestors 'none';upgrade-insecure-requests
+  cross-origin-opener-policy: same-origin
+  cross-origin-resource-policy: same-origin
+  date: Sun, 29 Nov 2026 10:02:54 GMT
+  etag: W/"8d-uB34c61ZsvqYb5L3N7SQ+77P2eE"
+  origin-agent-cluster: ?1
+  priority: u=1,i
+  referrer-policy: same-origin
+  rndr-id: 33b98c0f-bc1b-4090
+  server: cloudflare
+  server-timing: cfExtPri
+  vary: Accept-Encoding
+  x-content-type-options: nosniff
+  x-dns-prefetch-control: off
+  x-download-options: noopen
+  x-frame-options: SAMEORIGIN
+  x-permitted-cross-domain-policies: none
+  x-render-origin-server: Render
+  x-xss-protection: 0
+
+## What this shows
+- Two or more real authenticated request/response cycles on the live site (page 200 instead of 302,
+  API 200 with JSON), all same-origin, with the app's security headers.
+- This account was created at 18:54:34 UTC on 2026-11-28 — after the live service was switched to the
+  Neon database (deploy live at 18:51 UTC, render-neon-switch-log.txt) — and it is read back now, so the
+  live service stores and reads its users in the database it was switched to.

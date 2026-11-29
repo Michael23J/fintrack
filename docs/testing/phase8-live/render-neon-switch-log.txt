@@ -1,6 +1,6 @@
 # Switching the live service from the Render database to Neon (ADR-011) — 2026-11-28
-# Lines transcribed from the Render dashboard (service fintrack, Events and Logs pages), read by
-# Claude in Michael's Chrome at his request. Dashboard times are local (UTC+5); the JSON access-log
+# Lines transcribed from the Render dashboard (service fintrack, Events and Logs pages), read in the
+# project owner's browser with a browser-automation tool (Claude in Chrome). Dashboard times are local (UTC+5); the JSON access-log
 # lines carry UTC. Blank lines are left out and the 8-line pg SECURITY WARNING is shortened to its
 # first line (it appears twice: once from the migrate process, once from the server process).
 # The connection string itself was never displayed or read.
@@ -36,12 +36,35 @@ Deploy live for d21b701 — November 28, 2026 at 11:51 PM
   sslmode=require. The first deploy (render-deploy-log.txt, Render's internal URL) has no such
   line, so the service now uses a different connection string — Neon's format.
 - "Database is up to date." means all 7 migrations already existed in that database: they were
-  applied from Michael's PC at 18:48 UTC (neon-connection-check.txt). On its own this would not
-  tell the two databases apart (the Render database was migrated too); the decisive check is
-  logging in as demo@fintrack.test, a user that exists only in the Neon database.
+  applied from the development PC at 18:48 UTC (neon-setup-output.txt). On its own this would not
+  tell the two databases apart (the Render database was migrated too); the decisive check is below.
 
-## Decisive check — 2026-11-28, after the switch
-Michael logged in on https://fintrack-pp4j.onrender.com as demo@fintrack.test with the password he
-had chosen for the Neon seed, and reported in chat: "Kirdim, ishlayapti" (logged in, it works).
-Claude did not log in (no passwords are entered on the live site by Claude). The Render database
-never had this user, so the live service is reading the Neon database.
+## Decisive check — an account created after the switch is read back
+The project owner's own account on the live site was created at 2026-11-28T18:54:34Z, three minutes
+after the switch (deploy live at 18:51 UTC). On 2026-11-29 the live site returned that account from
+/api/auth/me (auth-browser-session.txt). After the switch the service no longer used the Render
+database, so it stores and reads its users in the Neon database.
+
+## After pushing commit 06f9ab4 (new render.yaml + certificate verification) — 2026-11-28
+(06f9ab4 is the hash Render showed at the time; after the 2026-11-29 history cleanup the same code is
+commit 05d3bc8, which Render redeployed by Auto-Deploy in 32.3 s.)
+Deploy page (dep-dc5i7s0ae00c73ers8k0): Status "Deploy succeeded", Duration 32.4s,
+Deployed Nov 28, 2026 at 11:56:48 PM GMT+5, Trigger "Auto-Deploy", Source 06f9ab4.
+11:56:55 PM         ==> Installing Node.js version 24.22.3...
+11:56:56 PM         ==> Running build command 'cd backend && npm ci --omit=dev'...
+11:56:58 PM         added 103 packages, and audited 104 packages in 2s
+11:56:58 PM         found 0 vulnerabilities
+11:57:02 PM         ==> Build successful 🎉
+11:57:13 PM [7w9rq] (pg SECURITY WARNING about sslmode=require — as above)
+11:57:14 PM [7w9rq] Database is up to date.
+11:57:15 PM [7w9rq] > node server.js
+11:57:18 PM [7w9rq] (pg SECURITY WARNING about sslmode=require — as above)
+11:57:20 PM [7w9rq] {"time":"2026-11-28T18:57:20.880Z","method":"GET","path":"/login","status":200,"ms":14.9}
+11:57:24 PM [7w9rq] {"time":"2026-11-28T18:57:24.576Z","method":"GET","path":"/api/health","status":200,"ms":3.2}
+curl from the development PC, 19:01:08 UTC: GET /api/health -> 200 {"status":"ok","database":"ok",...}
+- The warning shows DATABASE_URL still holds Neon's sslmode=require string, and the new code
+  (rejectUnauthorized: true) connected and passed the health check.
+- Blueprint page, checked ~5 minutes after the push and again after a reload: Settings show
+  "Auto Sync: Yes", but the Syncs list still had only the first sync (d21b701), and Resources still
+  listed fintrack-db ("Available", PostgreSQL 18, Frankfurt). So the service redeployed through its
+  own Auto-Deploy, while no Blueprint sync for 06f9ab4 was recorded. Why is not known; not guessed.

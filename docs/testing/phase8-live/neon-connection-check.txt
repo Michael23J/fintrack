@@ -1,4 +1,4 @@
-# Neon connection check — run by Michael from his PC with scratchpad helper prepare-neon.ps1,
+# Neon connection check — run from the development PC with a one-off script,
 # using the app's own createPool (src/config/database.js, DATABASE_SSL=true). Only non-secret
 # facts are printed; the connection string itself is never shown or saved.
 

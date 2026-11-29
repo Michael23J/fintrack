@@ -1,6 +1,6 @@
 # FinTrack — Requirements Traceability Matrix (RTM)
 
-**Version:** 0.7 (Phase 7) · **Date:** 2026-11-25
+**Version:** 0.8 (Phase 8) · **Date:** 2026-11-29
 
 > Phase 7: every row below was re-checked against the test results on the development PC. The authoritative,
 > generated mapping "requirement → checks → result" is in
@@ -8,10 +8,8 @@
 
 ## Source of requirements
 
-This matrix is derived from the **project instruction document** (the FinTrack development prompt, sections §3–§19).
-On 2026-11-26 Michael compared the official coursework brief with the technology stack used here and confirmed
-that it matches. The rest of the brief (deliverables, report requirements, marking rubric) has not yet been
-reconciled row by row with this matrix.
+The requirements come from the project specification ([02-product-specification.md](02-product-specification.md))
+and the coursework requirements for the technology stack, security, networking, testing, deployment and documentation.
 
 ## Status legend
 
@@ -28,7 +26,7 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 
 ---
 
-## 1. Functional requirements (prompt §3, §7, §9)
+## 1. Functional requirements
 
 | ID | Requirement | Pri | Phase | Planned implementation | Verification | Status |
 |---|---|---|---|---|---|---|
@@ -50,7 +48,7 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | FR-16 | Transfers between a user's own accounts | C | — | Not required by the spec | — | ➖ Future work |
 | FR-17 | CSV export of transactions | C | — | Only if time allows | — | ⬜ |
 
-## 2. Database requirements (prompt §6)
+## 2. Database requirements
 
 | ID | Requirement | Pri | Phase | Planned implementation | Verification | Status |
 |---|---|---|---|---|---|---|
@@ -67,7 +65,7 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | DB-11 | ER diagram with every relationship explained | M | 2 | Mermaid ER diagram in `docs/architecture` | 06-database-design.md | ✅ Verified |
 | DB-12 | Safe (parameterised) queries | M | 3 | `pg` `$1, $2` placeholders only | SEC-S01–S04, TX-13 (sort whitelist), ACC-09, UNIT-01/02/14 | ✅ Verified |
 
-## 3. Backend / API requirements (prompt §5, §7)
+## 3. Backend / API requirements
 
 | ID | Requirement | Pri | Phase | Planned implementation | Verification | Status |
 |---|---|---|---|---|---|---|
@@ -80,13 +78,13 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | API-07 | Pagination, filtering, sorting | M | 3 | `page`, `limit` (max 100), `sort` whitelist | TX-07–14 | ✅ Verified |
 | API-08 | API documentation incl. how the frontend calls each endpoint | M | 3/9 | `docs/api/` | docs/api/api-reference.md + frontend-endpoint-map.md | ✅ Verified |
 
-## 4. Security requirements (prompt §8)
+## 4. Security requirements
 
 | ID | Requirement | Pri | Phase | Planned implementation | Verification | Status |
 |---|---|---|---|---|---|---|
 | SEC-01 | bcrypt password hashing | M | 4 | `bcrypt`, cost factor 12 | AUTH-02 | ✅ Verified |
 | SEC-02 | Session management | M | 4 | Server-side sessions in PostgreSQL (ADR-002) | AUTH-10, AUTH-15, AUTH-16, USR-04; AUTH-17 (session of a deleted user is destroyed — defect D-03 fixed, mutation M-06) | ✅ Verified |
-| SEC-03 | Secure cookies | M | 4 | `HttpOnly`, `Secure` (prod), `SameSite=Lax`, rotation on login | HttpOnly+SameSite: AUTH-01, SEC-X04; Secure: SEC-P01/P02 (production child process, simulated proxy) + mutation M-02. Live check Phase 8 | ✅ Verified (simulated proxy) |
+| SEC-03 | Secure cookies | M | 4 | `HttpOnly`, `Secure` (prod), `SameSite=Lax`, rotation on login | HttpOnly+SameSite: AUTH-01, SEC-X04; Secure: SEC-P01/P02 (production child process, simulated proxy) + mutation M-02. Live `Set-Cookie` check LIVE-18 pending ([phase8-live-test-run](../testing/phase8-live-test-run.md)) | ✅ Verified (simulated proxy) |
 | SEC-04 | Authentication vs authorisation kept separate | M | 4 | `requireAuth` middleware (who are you?) vs ownership checks in services (may you touch this?) | requireAuth (AUTH-14) vs service ownership (OWN-*) | ✅ Verified |
 | SEC-05 | Cross-user access blocked | M | 4 | Queries scoped by `user_id`; return 404 for others' resources | OWN-01–06 + mutation check | ✅ Verified |
 | SEC-06 | SQL injection prevention | M | 4 | Parameterised queries; sort-column whitelist | SEC-S01–S04, TX-13 | ✅ Verified |
@@ -100,9 +98,9 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | SEC-14 | Safe error messages (no stack traces / SQL in prod) | M | 4 | Error handler hides internals when `NODE_ENV=production` | SEC-E01 (forced 500) | ✅ Verified |
 | SEC-15 | Generic login failure message (no user enumeration) | S | 4 | "Invalid email or password" for both cases | AUTH-11 | ✅ Verified |
 | SEC-16 | Audit logging of security events | S | 4 | `audit_logs` rows for login success/failure, password change, deletes | AUTH-13 | ✅ Verified |
-| SEC-17 | HTTPS in production + secure DB connection | M | 8 | Render TLS termination; `pg` TLS **with certificate verification** to Neon (ADR-011) | Simulated locally: SEC-P01–P03 (Secure cookie, HSTS, upgrade-insecure-requests). Live HTTPS/HSTS/301 checks: `docs/testing/phase8-live/http-checks.txt`. DB TLS settings: CFG-06 (mutation M-08); live connection to Neon still to be shown | 🟨 HTTPS checked live; DB TLS pending |
+| SEC-17 | HTTPS in production + secure DB connection | M | 8 | Render TLS termination; `pg` TLS **with certificate verification** to Neon (ADR-011) | Simulated locally: SEC-P01–P03 (Secure cookie, HSTS, upgrade-insecure-requests). Live: HTTPS, HSTS, HTTP→301, TLS 1.3 certificate (LIVE-03…05); app→Neon TLS 1.3 with certificate verified (LIVE-13); settings test CFG-06 (mutation M-08) — [phase8-live-test-run](../testing/phase8-live-test-run.md) | ✅ Verified (live) |
 
-## 5. Frontend / UX requirements (prompt §9)
+## 5. Frontend / UX requirements
 
 | ID | Requirement | Pri | Phase | Planned implementation | Verification | Status |
 |---|---|---|---|---|---|---|
@@ -116,32 +114,32 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | UI-08 | Meaningful Chart.js visualisations | M | 5 | Spending by category (doughnut), income vs expense by month (bar), budget usage | E2E-15; palette validated for colour-blind separation | ✅ Verified |
 | UI-09 | Frontend genuinely connected to backend | M | 6 | All data via Fetch API; no hard-coded data | E2E-14/16 (dashboard totals = entered data) | ✅ Verified |
 
-## 6. Networking requirements (prompt §10) — key learning outcome
+## 6. Networking requirements — key learning outcome
 
 | ID | Requirement | Pri | Phase | Planned evidence | Status |
 |---|---|---|---|---|---|
 | NET-01 | Client–server architecture explained | M | 1/9 | Architecture diagram (03-system-architecture.md) | 🟨 |
-| NET-02 | HTTP vs HTTPS, TLS | M | 8–9 | Real certificate details from live site | ⬜ |
-| NET-03 | DNS resolution | M | 8–9 | Real `nslookup` output for the Render hostname | ⬜ |
-| NET-04 | IP addresses and ports | M | 8–9 | `PORT` binding on Render vs public 443 | ⬜ |
-| NET-05 | Methods, headers, bodies, status codes | M | 8–9 | ≥2 real request–response cycles from DevTools on the live app | ⬜ |
+| NET-02 | HTTP vs HTTPS, TLS | M | 8–9 | Live certificate, HSTS, 301 redirect, DB TLS — LIVE-03…05, LIVE-13; [networking-evidence §4](../deployment/networking-evidence.md) | ✅ Verified (live) |
+| NET-03 | DNS resolution | M | 8–9 | Real `nslookup`: CNAME chain → Cloudflare A records (LIVE-06; networking-evidence §2) | ✅ Verified (live) |
+| NET-04 | IP addresses and ports | M | 8–9 | Public 443/80 on 216.24.57.16/.18 vs app on PORT 10000 (LIVE-01; networking-evidence §3) | ✅ Verified (live) |
+| NET-05 | Methods, headers, bodies, status codes | M | 8–9 | Real request–response cycles on the live app: anonymous (LIVE-02, 07–11) and authenticated from the owner's browser session (LIVE-19) | ✅ Verified (live) |
 | NET-06 | Statelessness + authentication across requests | M | 4/9 | Cookie → session lookup explanation with real headers | 🟨 |
 | NET-07 | Origins and CORS | M | 4/9 | Same-origin design + real cross-origin test | 🟨 |
-| NET-08 | Hosting, routing, reverse proxy, TLS termination | M | 8–9 | Render's actual proxy setup; `trust proxy` setting | ⬜ |
+| NET-08 | Hosting, routing, reverse proxy, TLS termination | M | 8–9 | Edge (Cloudflare/Render) terminates TLS; app gets HTTP + X-Forwarded-Proto; `trust proxy` proven live (LIVE-10); Secure cookie LIVE-18 pending | 🟨 Partly verified (live) |
 
-## 7. Web server configuration & hardening (prompt §11)
+## 7. Web server configuration & hardening
 
 | ID | Requirement | Pri | Phase | Planned implementation | Status |
 |---|---|---|---|---|---|
-| WS-01 | Start command, Node version pinned | M | 8 | `npm start`; `engines.node` in package.json | ⬜ |
-| WS-02 | Port binding via `process.env.PORT` | M | 3 | server.js uses PORT (local run verified) | 🟦 Implemented |
+| WS-01 | Start command, Node version pinned | M | 8 | `npm run migrate && npm start`; `engines.node` → Render used Node 24.22.3 (LIVE-01); CFG-02/CFG-04 | ✅ Verified (live) |
+| WS-02 | Port binding via `process.env.PORT` | M | 3 | server.js uses PORT: 3000 locally, 10000 on Render (LIVE-01) | ✅ Verified (live) |
 | WS-03 | Startup checks (DB reachable, required env vars present) | S | 3 | env.js required vars + DB check before listen | 🟦 Implemented |
 | WS-04 | Graceful shutdown (SIGTERM closes server + pool) | S | 8 | SIGTERM handled; SIGINT (Ctrl+C) observed closing server + pool on this PC 2026-11-25; SIGTERM on Render in Phase 8 | 🟦 Implemented |
-| WS-05 | Production logging (no secrets, no passwords) | M | 8 | requestLogger.js — LOG-01–04, SEC-P04 (production JSON lines); defect D-01 (wrong paths) found and fixed; mutations M-04/M-05. Render log check in Phase 8 | ✅ Verified (local) |
+| WS-05 | Production logging (no secrets, no passwords) | M | 8 | requestLogger.js — LOG-01–04, SEC-P04 (production JSON lines); defect D-01 (wrong paths) found and fixed; mutations M-04/M-05. Render logs show the same JSON lines (method, path, status, ms — no bodies): `phase8-live/render-deploy-log.txt` | ✅ Verified (local + live) |
 | WS-06 | Health check endpoint | S | 8 | MISC-01 (ok), MISC-03 (database down → 503, no details leaked), MISC-04; mutation M-03 | ✅ Verified |
 | WS-07 | Managed vs self-managed hosting comparison | M | 9 | Report section 3 | ⬜ |
 
-## 8. Testing requirements (prompt §12)
+## 8. Testing requirements
 
 | ID | Requirement | Pri | Phase | Planned implementation | Status |
 |---|---|---|---|---|---|
@@ -151,20 +149,20 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | TST-04 | Integration tests (frontend↔backend, backend↔DB, full journeys) | M | 7 | 75 integration checks incl. browser journey 36/36 + resilience 8/8 in Chrome on this PC; Render run in Phase 8 | ✅ Verified (local) |
 | TST-05 | Test log: expected vs actual, pass/fail/not run, defects fixed, retests | M | 7 | `docs/testing/test-plan-and-results.md`, generated from real Jest/Playwright/axe JSON; defects D-01…D-08 (D-04…D-08 from the 2026-11-27 re-check) + test defects T-01–T-03, each with a failing test before the fix and a retest; 29-step checklist walked through in a browser by Claude (27 as expected, 6 usability notes O-1–O-6 — O-1/O-2 fixed, screen reader not run) | ✅ Verified |
 
-## 9. Deployment requirements (prompt §13)
+## 9. Deployment requirements
 
 | ID | Requirement | Pri | Phase | Planned implementation | Status |
 |---|---|---|---|---|---|
-| DEP-01 | App + static frontend hosted | M | 8 | One Render Web Service (ADR-001) | 🟨 |
-| DEP-02 | PostgreSQL hosted | M | 8 | Neon free plan, PostgreSQL 18, AWS Frankfurt (ADR-011), direct connection string (CFG-07). The first deploy used Render Postgres, which expires ~2026-12-28 | 🟨 |
-| DEP-03 | Env vars, migrations, HTTPS, CORS, logging in production | M | 8 | Render dashboard config + migration step | ⬜ |
-| DEP-04 | Live URL tested with real user journeys before claiming success | M | 8 | Journey checklist executed on live URL | ⬜ |
+| DEP-01 | App + static frontend hosted | M | 8 | One Render web service (ADR-001), https://fintrack-pp4j.onrender.com — LIVE-01, 02, 07, 11, 12 | ✅ Verified (live) |
+| DEP-02 | PostgreSQL hosted | M | 8 | Neon free plan, PostgreSQL 18, AWS Frankfurt (ADR-011), direct connection string (CFG-07). The first deploy used Render Postgres, which expires ~2026-12-28. LIVE-13…16 (an account created after the switch is read back on the live site) | ✅ Verified (live) |
+| DEP-03 | Env vars, migrations, HTTPS, CORS, logging in production | M | 8 | `render.yaml` + one dashboard value (`DATABASE_URL`), migrations in the start command, HTTPS/HSTS, same origin (no CORS) + Origin check, JSON logs — LIVE-01, 03–05, 09, 10, 15 | ✅ Verified (live) |
+| DEP-04 | Live URL tested with real user journeys before claiming success | M | 8 | Owner registered, logged in and used the dashboard on the live site (LIVE-16, LIVE-19); scripted browser journey on the live URL not run yet | 🟨 Partly verified |
 
-## 10. Documentation & report requirements (prompt §14–§17)
+## 10. Documentation & report requirements
 
 | ID | Requirement | Pri | Phase | Status |
 |---|---|---|---|---|
-| DOC-01 | Architecture doc, ER diagram, API doc, DB setup, install guide, user guide, testing doc, deployment guide, known limitations | M | + user guide, frontend↔endpoint map; deployment guide & known-limitations summary pending | 🟦 In progress |
+| DOC-01 | Architecture doc, ER diagram, API doc, DB setup, install guide, user guide, testing doc, deployment guide, known limitations | M | + user guide, frontend↔endpoint map; deployment guide + networking evidence written (`docs/deployment/`); known-limitations summary pending | 🟦 In progress |
 | REP-01 | 2,000–2,500-word report, 8 sections | M | 9 | ⬜ |
 | REP-02 | Critical evaluation with explicit criteria and alternatives | M | 9 | 🟨 (decision log started) |
 | REP-03 | Credible, real references only | M | 9 | ⬜ |

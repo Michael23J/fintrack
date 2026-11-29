@@ -1,4 +1,4 @@
-# Captured 2026-11-28T17:28:10Z from Michael's PC (Windows 11, curl 8.18.0)
+# Captured 2026-11-28T17:28:10Z from the development PC (Windows 11, curl 8.18.0)
 
 ## 1. GET https://fintrack-pp4j.onrender.com/api/health
 HTTP/1.1 200 OK

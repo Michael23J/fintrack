@@ -1,0 +1,28 @@
+# Creating the tables and the demo account in the Neon database — 2026-11-28 (~18:48 UTC)
+# Terminal output of a one-off setup script run on the development PC (the connection string and the
+# demo password were entered at hidden prompts). Copied from the terminal.
+# Left out: the two hidden-input prompt lines (they show only asterisks), the connection-check block
+# (saved separately as neon-connection-check.txt), and the 8-line pg SECURITY WARNING, shortened to its
+# first line each time it appeared, and the script's own closing messages.
+
+--- npm run migrate (Neon) ---
+
+> fintrack-backend@0.1.0 migrate
+> node scripts/migrate.js
+
+(node:23216) Warning: SECURITY WARNING: The SSL modes 'prefer', 'require', and 'verify-ca' are treated as aliases for 'verify-full'. [...]
+applied  001_create_users.sql
+applied  002_create_accounts.sql
+applied  003_create_categories.sql
+applied  004_create_transactions.sql
+applied  005_create_budgets.sql
+applied  006_create_audit_logs.sql
+applied  007_create_sessions_and_balance_view.sql
+7 migration(s) applied.
+--- npm run seed (Neon) ---
+
+> fintrack-backend@0.1.0 seed
+> node scripts/seed.js
+
+(node:25220) Warning: SECURITY WARNING: The SSL modes 'prefer', 'require', and 'verify-ca' are treated as aliases for 'verify-full'. [...]
+Seeded demo@fintrack.test: 4 accounts, 178 transactions, 4 budgets.

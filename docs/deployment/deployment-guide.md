@@ -35,7 +35,7 @@ Browser ──HTTPS──▶ Render edge (TLS termination, proxy) ──HTTP─�
 
 Render sets `PORT` (default **10000**); `server.js` listens on `process.env.PORT`.
 
-## 2. Create the database on Neon (Michael — the account is his)
+## 2. Create the database on Neon
 
 1. Open <https://console.neon.tech> → sign up (e.g. *Continue with GitHub*). The Free plan needs no card — if a
    card is ever requested, stop: that is not the plan we chose.
@@ -44,7 +44,7 @@ Render sets `PORT` (default **10000**); `server.js` listens on `process.env.PORT
    `-pooler`) → copy the connection string. It looks like
    `postgresql://neondb_owner:••••@ep-…​.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`.
    It contains the password: paste it only into your own terminal (§3) and the Render dashboard (§4) — never into
-   a file, a commit or a chat.
+   a file or a commit.
 
 ## 3. Create the tables and the demo account (from your PC)
 
@@ -75,8 +75,11 @@ sent to the login page once (defect D-03 fix). Running `migrate` again later is 
    direct connection string → save, and let Render deploy (the dashboard shows which save options it offers).
    The code that is already running connects to Neon without changes: the URL's `sslmode=require` switches on TLS.
 2. Only **then** push the commit with the new `render.yaml` (no `databases:` section, `DATABASE_URL: sync: false`)
-   and the new TLS setting. With Blueprint auto-sync on (Render's default), the push redeploys the service.
-   Render's docs say a Blueprint update *ignores* `sync: false` variables, so the value from step 1 stays.
+   and the new TLS setting. Render's docs say a Blueprint update *ignores* `sync: false` variables, so the value
+   from step 1 stays. *Observed on 2026-11-28 (commit `06f9ab4`, now `05d3bc8`):* the push redeployed the service (trigger
+   "Auto-Deploy") and `DATABASE_URL` kept the Neon value, but no new entry appeared in the Blueprint's *Syncs*
+   list although *Auto Sync* was "Yes" — the Blueprint page still listed `fintrack-db`
+   (`docs/testing/phase8-live/render-neon-switch-log.txt`).
    *Why this order:* the new code verifies the database certificate. Render's internal database uses self-signed
    certificates, so the new code could not connect to it — if the push came first, that deploy would fail its
    health check and Render would keep the previous version running until step 1 is done.
@@ -84,7 +87,7 @@ sent to the login page once (defect D-03 fix). Running `migrate` again later is 
    `FinTrack (production) listening on port 10000`; `https://fintrack-pp4j.onrender.com/api/health` →
    `{"status":"ok","database":"ok",…}`; Neon's dashboard shows the compute as active while the site is used.
 4. The old Render database `fintrack-db` is then unused. Removing it from `render.yaml` does **not** delete it
-   (Render docs); it expires on its own (~2026-12-28), or delete it in the dashboard — Michael's decision.
+   (Render docs); it expires on its own (~2026-12-28), or delete it in the dashboard.
 
 ## 5. Living with the free plans
 
