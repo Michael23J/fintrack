@@ -13,9 +13,9 @@ expectation. How the platform pieces fit together is explained in
 
 | Check | Result | Evidence |
 |---|---|---|
-| Full Jest suite after the Neon changes | **256/256** tests, 17/17 suites, success (run started 2026-11-28T17:55:59Z) | `phase8-local/jest-results.json` |
-| New deployment tests CFG-06 (database certificate verified) and CFG-07 (migrations refuse a pooled address) | both passed | same file |
-| Mutation check | **9/9** mutants killed (M-07 secret in `render.yaml`, M-08 certificate check switched off, M-09 pooled address allowed — each caught by its test); every file restored | `phase8-local/mutation-checks.json` |
+| Full Jest suite (latest run) | **258/258** tests, 18/18 suites, success (run started 2026-11-29T10:41:36Z) | `phase8-local/jest-results.json` |
+| New tests: CFG-06 (database certificate verified), CFG-07 (migrations refuse a pooled address), MISC-05 (missing/weak configuration stops the app), MISC-06 (unreachable database: exit code 1, no port opened) | all passed | same file |
+| Mutation check | **11/11** mutants killed (new: M-07 secret in `render.yaml`, M-08 certificate check switched off, M-09 pooled address allowed, M-10 no exit on database failure, M-11 missing variable accepted — each caught by its test); every file restored | `phase8-local/mutation-checks.json` |
 | After the history rewrite (2026-11-29) | Jest 256/256 again; the test-plan generator reproduced its document unchanged | console output (not stored) |
 
 ## 2. Live checks
@@ -48,7 +48,7 @@ expectation. How the platform pieces fit together is explained in
 | Item | Why not |
 |---|---|
 | Full browser journey (`tests/e2e/browser_journey.py`) against the live URL | It registers users and types passwords on the live site; not run. |
-| SIGTERM graceful shutdown observed on Render (WS-04) | The old instance's shutdown lines were not captured during the redeploys. |
+| SIGTERM graceful shutdown on Render (WS-04) | Not confirmed: the Render logs of 2026-11-28/29 (searched for `SIGTERM` and `closing`) show 8 instance starts (`listening on port 10000`) but no shutdown line. A possible cause — the start command runs Node through a shell and npm, which may not pass SIGTERM on — has not been verified. |
 | Load / performance testing | Out of scope; no performance claims are made. |
 | Screen-reader check (MAN-X1) | Needs a person (see the test plan §8). |
 

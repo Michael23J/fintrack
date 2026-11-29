@@ -52,13 +52,13 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 
 | ID | Requirement | Pri | Phase | Planned implementation | Verification | Status |
 |---|---|---|---|---|---|---|
-| DB-01 | Normalised schema (users, accounts, categories, transactions, budgets, audit_logs) | M | 2 | SQL migrations; 3NF justification in docs | Migrations run | 🟦 Implemented |
+| DB-01 | Normalised schema (users, accounts, categories, transactions, budgets, audit_logs) | M | 2 | SQL migrations; 3NF justification in docs | Migrations run; schema tests DB-S* (test plan §9) | ✅ Verified |
 | DB-02 | PKs, FKs, NOT NULL, UNIQUE, CHECK constraints | M | 2 | Declared in migrations | DB-S01–S24 (Phase 2 test log) | ✅ Verified |
 | DB-03 | Money stored as `NUMERIC(14,2)`, never float | M | 2 | Column types; amounts sent as strings in JSON | DB-S13 (0.10+0.20 = '0.30') | ✅ Verified |
 | DB-04 | Useful indexes | M | 2 | e.g. `transactions(user_id, occurred_on DESC)` | DB-S25 (all 8 indexes exist); no performance claim (178 rows) | ✅ Verified (existence only) |
 | DB-05 | Migrations + seed data | M | 2 | Numbered `.sql` files + small runner script | DB-S26 (re-run applies 0); migrate + seed run on PostgreSQL 18.3, 2026-11-25 | ✅ Verified |
 | DB-06 | Defined balance calculation | M | 2 | ADR-006 | DB-S14 (account_balances view) | ✅ Verified |
-| DB-07 | Multi-currency handling | S | 2 | Currency per account; no conversion; totals grouped by currency (ADR-007) | Currency per account/budget; API logic in Phase 3 | 🟦 Implemented |
+| DB-07 | Multi-currency handling | S | 2 | Currency per account; no conversion; totals grouped by currency (ADR-007) | Currency per account/budget; DASH-01, BUD-01, E2E-07b/16/32/33 | ✅ Verified |
 | DB-08 | Appropriate deletion behaviour | M | 2 | `ON DELETE` rules decided per FK | DB-S19–S22 | ✅ Verified |
 | DB-09 | Data ownership / user isolation | M | 2–4 | `user_id` on owned tables; every query filters by `user_id` | DB-S10/S11 + OWN-01–06 + mutation check | ✅ Verified |
 | DB-10 | DB transaction integrity | M | 3 | `BEGIN/COMMIT/ROLLBACK` for multi-statement operations | DB-S27 (DB error), DB-S28 (JS error after a write), DB-S29 (commit) + mutation M-01 | ✅ Verified |
@@ -118,13 +118,13 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 
 | ID | Requirement | Pri | Phase | Planned evidence | Status |
 |---|---|---|---|---|---|
-| NET-01 | Client–server architecture explained | M | 1/9 | Architecture diagram (03-system-architecture.md) | 🟨 |
+| NET-01 | Client–server architecture explained | M | 1/9 | Architecture diagram (03-system-architecture.md) + live request path ([networking-evidence §1](../deployment/networking-evidence.md)); report explanation in Phase 9 | 🟨 |
 | NET-02 | HTTP vs HTTPS, TLS | M | 8–9 | Live certificate, HSTS, 301 redirect, DB TLS — LIVE-03…05, LIVE-13; [networking-evidence §4](../deployment/networking-evidence.md) | ✅ Verified (live) |
 | NET-03 | DNS resolution | M | 8–9 | Real `nslookup`: CNAME chain → Cloudflare A records (LIVE-06; networking-evidence §2) | ✅ Verified (live) |
 | NET-04 | IP addresses and ports | M | 8–9 | Public 443/80 on 216.24.57.16/.18 vs app on PORT 10000 (LIVE-01; networking-evidence §3) | ✅ Verified (live) |
 | NET-05 | Methods, headers, bodies, status codes | M | 8–9 | Real request–response cycles on the live app: anonymous (LIVE-02, 07–11) and authenticated from the owner's browser session (LIVE-19) | ✅ Verified (live) |
-| NET-06 | Statelessness + authentication across requests | M | 4/9 | Cookie → session lookup explanation with real headers | 🟨 |
-| NET-07 | Origins and CORS | M | 4/9 | Same-origin design + real cross-origin test | 🟨 |
+| NET-06 | Statelessness + authentication across requests | M | 4/9 | Tested (AUTH-10, AUTH-15); explained with live requests in [networking-evidence §6](../deployment/networking-evidence.md) | ✅ Verified |
+| NET-07 | Origins and CORS | M | 4/9 | Same origin (ADR-001); tested SEC-C01/C02, SEC-X01/X02; live cross-origin 403 (LIVE-09) — [networking-evidence §7](../deployment/networking-evidence.md) | ✅ Verified |
 | NET-08 | Hosting, routing, reverse proxy, TLS termination | M | 8–9 | Edge (Cloudflare/Render) terminates TLS; app gets HTTP + X-Forwarded-Proto; `trust proxy` proven live (LIVE-10); Secure cookie LIVE-18 pending | 🟨 Partly verified (live) |
 
 ## 7. Web server configuration & hardening
@@ -133,8 +133,8 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 |---|---|---|---|---|---|
 | WS-01 | Start command, Node version pinned | M | 8 | `npm run migrate && npm start`; `engines.node` → Render used Node 24.22.3 (LIVE-01); CFG-02/CFG-04 | ✅ Verified (live) |
 | WS-02 | Port binding via `process.env.PORT` | M | 3 | server.js uses PORT: 3000 locally, 10000 on Render (LIVE-01) | ✅ Verified (live) |
-| WS-03 | Startup checks (DB reachable, required env vars present) | S | 3 | env.js required vars + DB check before listen | 🟦 Implemented |
-| WS-04 | Graceful shutdown (SIGTERM closes server + pool) | S | 8 | SIGTERM handled; SIGINT (Ctrl+C) observed closing server + pool on this PC 2026-11-25; SIGTERM on Render in Phase 8 | 🟦 Implemented |
+| WS-03 | Startup checks (DB reachable, required env vars present) | S | 3 | env.js required vars + DB check before listen; automated: MISC-05, MISC-06 (mutations M-10, M-11) — [phase8-live-test-run](../testing/phase8-live-test-run.md) | ✅ Verified |
+| WS-04 | Graceful shutdown (SIGTERM closes server + pool) | S | 8 | SIGTERM handled; SIGINT (Ctrl+C) observed closing server + pool on this PC 2026-11-25; on Render no shutdown line in two days of logs (8 instance starts) — not confirmed ([phase8-live-test-run](../testing/phase8-live-test-run.md)) | 🟦 Implemented |
 | WS-05 | Production logging (no secrets, no passwords) | M | 8 | requestLogger.js — LOG-01–04, SEC-P04 (production JSON lines); defect D-01 (wrong paths) found and fixed; mutations M-04/M-05. Render logs show the same JSON lines (method, path, status, ms — no bodies): `phase8-live/render-deploy-log.txt` | ✅ Verified (local + live) |
 | WS-06 | Health check endpoint | S | 8 | MISC-01 (ok), MISC-03 (database down → 503, no details leaked), MISC-04; mutation M-03 | ✅ Verified |
 | WS-07 | Managed vs self-managed hosting comparison | M | 9 | Report section 3 | ⬜ |
@@ -162,7 +162,7 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 
 | ID | Requirement | Pri | Phase | Status |
 |---|---|---|---|---|
-| DOC-01 | Architecture doc, ER diagram, API doc, DB setup, install guide, user guide, testing doc, deployment guide, known limitations | M | + user guide, frontend↔endpoint map; deployment guide + networking evidence written (`docs/deployment/`); known-limitations summary pending | 🟦 In progress |
+| DOC-01 | Architecture doc, ER diagram, API doc, DB setup, install guide, user guide, testing doc, deployment guide, known limitations | M | + user guide, frontend↔endpoint map; deployment guide + networking evidence (`docs/deployment/`), [known limitations](../known-limitations.md) | ✅ Complete |
 | REP-01 | 2,000–2,500-word report, 8 sections | M | 9 | ⬜ |
 | REP-02 | Critical evaluation with explicit criteria and alternatives | M | 9 | 🟨 (decision log started) |
 | REP-03 | Credible, real references only | M | 9 | ⬜ |

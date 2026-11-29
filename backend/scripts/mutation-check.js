@@ -70,6 +70,19 @@ const MUTATIONS = [
     find: "if (host.includes('-pooler.')) {", replace: 'if (false) {',
     test: 'tests/unit/deploy-config.test.js', name: 'CFG-07',
   },
+  {
+    id: 'M-10', protects: 'WS-03: the server stops when the database is unreachable',
+    file: 'server.js',
+    find: "console.error('Cannot connect to PostgreSQL:', err.message);\n    process.exit(1);",
+    replace: "console.error('Cannot connect to PostgreSQL:', err.message);",
+    test: 'tests/unit/startup.test.js', name: 'MISC-06',
+  },
+  {
+    id: 'M-11', protects: 'WS-03: a missing required environment variable stops the app',
+    file: 'src/config/env.js',
+    find: 'if (!value) {', replace: 'if (false) {',
+    test: 'tests/unit/startup.test.js', name: 'MISC-05',
+  },
 ];
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');

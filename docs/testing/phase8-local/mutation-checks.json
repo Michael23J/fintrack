@@ -1,8 +1,8 @@
 {
-  "ranAt": "2026-11-28T17:57:07.291Z",
+  "ranAt": "2026-11-29T10:42:48.882Z",
   "node": "v24.14.1",
-  "killed": 9,
-  "total": 9,
+  "killed": 11,
+  "total": 11,
   "results": [
     {
       "id": "M-01",
@@ -110,6 +110,30 @@
       "testsRun": 1,
       "testsFailed": [
         "CFG-07 migrations refuse Neon's pooled address (the migration lock needs one direct connection)"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-10",
+      "protects": "WS-03: the server stops when the database is unreachable",
+      "file": "server.js",
+      "mutation": "console.error('Cannot connect to PostgreSQL:', err.message);\n    process.exit(1);  ->  console.error('Cannot connect to PostgreSQL:', err.message);",
+      "test": "tests/unit/startup.test.js (-t \"MISC-06\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "MISC-06 an unreachable database makes server.js exit with code 1 before it listens on a port"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-11",
+      "protects": "WS-03: a missing required environment variable stops the app",
+      "file": "src/config/env.js",
+      "mutation": "if (!value) {  ->  if (false) {",
+      "test": "tests/unit/startup.test.js (-t \"MISC-05\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "MISC-05 a missing required variable, or a short SESSION_SECRET in production, stops the app at startup"
       ],
       "result": "KILLED (test failed as it should)"
     }
