@@ -119,7 +119,7 @@ The "Won't" column is not weakness — it is scope control. Each item becomes a 
   → **Resolved 2026-11-28 (ADR-011):** the live database moved to Neon's free plan, which does not expire.
 - The filesystem of a web service is ephemeral → nothing important may be stored on disk (sessions go in PostgreSQL).
 
-**Open items (cannot be decided without the official brief):**
-- Exact submission format (zip, GitHub link, video demo?).
-- Whether a live deployment must stay online until marking finishes (affects the 30-day DB expiry risk).
-- Referencing style (Coventry normally uses Harvard — confirm).
+**Items that depended on the official brief (UDE5007CM, read 2026-11-29):**
+- Submission format — set by the brief.
+- Live deployment — the brief asks for a public URL and a live demo of it; the database no longer expires (ADR-011).
+- Referencing style — not named in the brief (open).

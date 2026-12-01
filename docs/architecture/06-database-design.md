@@ -1,7 +1,8 @@
 # FinTrack — Database Design (Phase 2)
 
-**Version:** 0.2 · **Date:** 2026-11-23 · **DBMS:** PostgreSQL 16 (tested locally on 16.15)
-**Source of truth:** `database/migrations/001–007_*.sql`. If this document and the SQL disagree, the SQL wins — tell me and I'll fix the doc.
+**Version:** 0.3 · **Date:** 2026-12-01 · **DBMS:** PostgreSQL 18 (local 18.3; live on Neon 18.7, ADR-011). The Phase 2
+schema tests were first run on PostgreSQL 16.15.
+**Source of truth:** `database/migrations/001–007_*.sql`. If this document and the SQL disagree, the SQL wins.
 
 ## 1. ER diagram
 
@@ -87,7 +88,7 @@ Supporting objects (not in the diagram): `session` (login sessions, ADR-002), `s
 
 **Why NO ACTION and not RESTRICT for R6/R7?** Deleting a user cascades to accounts, categories *and* transactions in one statement. `RESTRICT` is checked immediately and could fail half-way through the cascade depending on the order Postgres processes rows. `NO ACTION` is checked at the *end* of the statement, when the transactions are already gone. Test DB-S22 proves user deletion works; DB-S19/DB-S20 prove direct deletes are blocked.
 
-**Known gap:** the `session` table has no FK to `users` (its format is fixed by the `connect-pg-simple` library and the user id lives inside JSON). When a user deletes their profile, the application must destroy that user's sessions. Planned in Phase 4, with a test.
+**Sessions:** the `session` table has no FK to `users` (its format is fixed by the `connect-pg-simple` library and the user id lives inside JSON), so no cascade can remove a user's sessions. `userService.deleteProfile` deletes them explicitly, in the same database transaction as the user row (USR-06). A password change signs out the user's other sessions the same way (USR-04).
 
 ## 3. Constraints summary
 
@@ -105,7 +106,7 @@ Supporting objects (not in the diagram): `session` (login sessions, ADR-002), `s
 | Budget only on expense categories | composite FK with fixed `category_type = 'expense'` (R8) |
 | Audit action from a fixed list | `audit_logs_action_chk` |
 
-Validation will **also** happen in the API (Phase 3, Zod) to give friendly messages. The database is the last line of defence: even a bug in the service code cannot store a negative amount or link Bob's transaction to Alice's account.
+Validation **also** happens in the API (Zod schemas in `backend/src/validators/`), which gives friendly messages. The database is the last line of defence: even a bug in the service code cannot store a negative amount or link Bob's transaction to Alice's account.
 
 ## 4. Normalisation and deliberate redundancy
 
@@ -130,7 +131,8 @@ balance = opening_balance
         - SUM(amount) of expense transactions on the account
 ```
 
-Budget spending (to be implemented in the Phase 3 repository):
+Budget spending (simplified from `SELECT_WITH_SPENDING` in `backend/src/repositories/budgetRepository.js`, which
+runs the same conditions for each budget as a `LATERAL` subquery):
 
 ```sql
 SELECT COALESCE(SUM(t.amount), 0) AS spent
@@ -159,7 +161,7 @@ The half-open range `>= start AND < next month` avoids end-of-month mistakes (no
 | `session_expire_idx` | Cleanup of expired sessions |
 
 PostgreSQL does **not** automatically index foreign-key columns (MySQL/InnoDB does) — that's why the FK columns got explicit indexes.
-Not indexed: description search (`ILIKE '%text%'` can't use a normal B-tree index). Fine at this data size; `pg_trgm` would be the fix — mention as future work.
+Not indexed: description search (`ILIKE '%text%'` can't use a normal B-tree index). Fine at this data size; `pg_trgm` would be the fix (future work).
 
 ## 7. Decisions made in this phase (previously open)
 
@@ -167,17 +169,17 @@ Not indexed: description search (`ILIKE '%text%'` can't use a normal B-tree inde
 |---|---|
 | Deleting accounts | Allowed only when the account has no transactions; otherwise archive (`archived_at`). Archived accounts are hidden from forms but still count in history. |
 | Deleting categories | Allowed only when unused by transactions; its budgets are deleted with it. |
-| Transaction date range | DB: not before 2000-01-01. API (Phase 3): not more than 1 year in the future. |
+| Transaction date range | DB: not before 2000-01-01. API: not more than 1 year in the future (`backend/src/validators/common.js`). |
 | Audit events | Fixed list in `audit_logs_action_chk` — logins (success/failure), logout, register, password/profile change, deletes. No passwords, hashes or session IDs ever. |
 | Budget currency | Stored on the budget (copied from the user's base currency when created). |
 | IDs | `BIGINT GENERATED ALWAYS AS IDENTITY` (the modern SQL-standard version of `SERIAL`). |
 
 ## 8. Migration and seed tooling
 
-- `npm run migrate` — applies new files from `database/migrations/` in order, each inside its own transaction, recording them in `schema_migrations`. An advisory lock prevents two deploys from migrating simultaneously. Running it twice is safe (verified: second run reports "Database is up to date").
+- `npm run migrate` — applies new files from `database/migrations/` in order, each inside its own transaction, recording them in `schema_migrations`. An advisory lock prevents two deploys from migrating simultaneously; because that lock needs a direct connection, the script refuses a pooled (`-pooler`) Neon address (ADR-011, CFG-07). Running it twice is safe (DB-S26; a second run reports "Database is up to date").
 - `npm run seed` — creates `demo@fintrack.test` with 4 accounts (one in USD), 6 months of realistic transactions and 4 budgets for the current month. Deterministic. Refuses to run with `NODE_ENV=production` unless explicitly allowed.
 - `npm run db:reset:test` — wipes and re-migrates the test DB; refuses any database whose name doesn't end in `_test`.
 
 ## 9. Test evidence
 
-24 schema tests in `backend/tests/integration/schema.test.js`, all passing — see `docs/testing/phase2-schema-test-run.md`, which also records a check that the tests really fail when a constraint is removed.
+29 database tests: DB-S01…S26 in `backend/tests/integration/schema.test.js` and DB-S27…S29 (`withTransaction` commit and rollback) in `backend/tests/integration/withTransaction.test.js`. The first 24 were the Phase 2 run — see `docs/testing/phase2-schema-test-run.md`, which also records a check that the tests really fail when a constraint is removed. Current results: `docs/testing/test-plan-and-results.md`.
