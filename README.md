@@ -18,8 +18,6 @@ Coventry University coursework project. A full-stack web app for recording perso
 | 6. Full-stack integration | Done — 212 tests, 30 browser + 8 resilience checks, 0 accessibility violations |
 | 7. Testing & debugging | Done (2026-11-25, on Windows 11 / PostgreSQL 18.3 / Node 24.14.1) — re-checked 2026-11-27: 249/249 Jest tests, 36/36 browser + 8/8 resilience checks in Chrome, 0 accessibility violations, 6/6 mutation checks; 8 defects found and fixed (D-01…D-08). Checklist walkthrough: 27/29 as expected, usability notes O-1…O-8 (2 fixed), screen-reader step not run |
 | 8. Deployment | Live at **https://fintrack-pp4j.onrender.com** — Render web service (Frankfurt) + Neon PostgreSQL 18 (AWS Frankfurt), see ADR-010/ADR-011. 258/258 Jest + 11/11 mutation checks; live checks in the Phase 8 test run (Secure cookie attribute pending) |
-| 9–11 | Not started |
-
 ## Documentation
 
 - [Requirements traceability matrix](docs/architecture/01-requirements-traceability-matrix.md)
@@ -29,6 +27,7 @@ Coventry University coursework project. A full-stack web app for recording perso
 - [Database design & ER diagram](docs/architecture/06-database-design.md)
 - [Phase 2 schema test run](docs/testing/phase2-schema-test-run.md)
 - [API reference](docs/api/api-reference.md)
+- [Ready-made API requests (VS Code REST Client)](docs/api/fintrack.http)
 - [Phase 3 API test run](docs/testing/phase3-api-test-run.md)
 - [Phase 4 full test run](docs/testing/phase4-test-run.md)
 - [Phase 5 test run + screenshots](docs/testing/phase5-frontend-test-run.md)
@@ -43,7 +42,7 @@ Coventry University coursework project. A full-stack web app for recording perso
 
 ## Local setup
 
-Requirements: Node.js 20+ and PostgreSQL 14+.
+Requirements: Node.js 24 (`engines` in `backend/package.json`) and PostgreSQL 18 (tested on 18.3 locally and 18.7 on Neon).
 
 ```bash
 # 1. Create a database user and two databases (in psql as the postgres superuser)
@@ -85,7 +84,7 @@ Also available: `tests/e2e/accessibility_audit.py` (axe-core WCAG audit) and `te
 ### Phase 7 tools
 
 ```bash
-node scripts/mutation-check.js out.json   # breaks 6 protections on purpose; each must be caught by a test
+node scripts/mutation-check.js out.json   # breaks 11 protections on purpose (M-01…M-11); each must be caught by a test
 node scripts/test-report.js               # rebuilds the results section of docs/testing/test-plan-and-results.md
 ```
 The full list of commands is in [the test plan](docs/testing/test-plan-and-results.md#4-how-to-reproduce).
