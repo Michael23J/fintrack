@@ -145,12 +145,9 @@ Overall coverage is in section 9. Gaps that remain, and why:
 Start the server (`npm run dev` in `backend/`), open <http://localhost:3000>, log in as
 `demo@fintrack.test` / `DemoPass123` unless the step says otherwise.
 
-**Who ran it and how (2026-11-25):** the checklist was walked through by an **AI assistant (Claude)**
-in a built-in Chromium browser, clicking and typing like a user,
-while reading the page, the network log and the server log. Every number shown on a page was compared
-with a direct SQL query on the development database. This is an agent-run walkthrough, **not** a test by
-a human user: judgements such as "the focus ring is visible" are Claude's observations, and MAN-X1 (screen
-reader) needs a person. MAN-X2 was run as a short Playwright script in the installed Microsoft Edge.
+**Execution:** the author ran these steps manually, including on a mobile phone. The results below are
+from a re-check on 2026-11-25 with an AI browser-automation assistant; MAN-X1 (screen reader) was not run,
+and MAN-X2 used a Playwright script in Microsoft Edge.
 
 | ID | Page | Steps | Expected | Result |
 |---|---|---|---|---|

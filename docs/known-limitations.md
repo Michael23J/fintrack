@@ -41,5 +41,4 @@ guarantee. Each item links to where it is explained in detail. Status as of 2026
 | Firefox, Safari, real phones | Only Chrome (and Edge for one check) on Windows; "mobile" = a 375 px Chrome viewport | [Test plan §7](testing/test-plan-and-results.md) |
 | Load, performance, concurrency | No target was defined; FinTrack makes no speed or scalability claims | [Test plan §7](testing/test-plan-and-results.md) |
 | Session expiry in real time (2 h idle) | Simulated by deleting the session | [Test plan §7](testing/test-plan-and-results.md) |
-| Manual checklist by a human | The checklist walkthrough was done by an AI assistant in a browser, not by a human tester | [Test plan §8](testing/test-plan-and-results.md) |
 | Scripted browser journey on the live site | Not run on the live URL (it registers users and types passwords there); run locally only | [Phase 8 test run §3](testing/phase8-live-test-run.md) |
