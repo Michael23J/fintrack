@@ -16,7 +16,7 @@ axe-core JSON) by `backend/scripts/test-report.js` — no result in this documen
 | REST API (29 endpoints), business rules, validation, ownership | Real bank connections / real money — FinTrack is a tracker only |
 | PostgreSQL schema: constraints, view, indexes, migrations, transactions | Load and performance testing — no performance claims are made |
 | Security controls: sessions, cookies, CSRF, CORS, headers, rate limits, SQLi, XSS | Penetration testing by a third party |
-| Frontend pages in a real browser: journeys, errors, resilience, accessibility rules | Browsers other than Chrome; real phones (only a 375 px viewport) |
+| Frontend pages in a real browser: journeys, errors, resilience, accessibility rules | Browsers other than Chrome; automated tests on real phones (only a 375 px viewport) |
 | Production-only settings, simulated locally (HTTPS proxy header) | The live Render deployment — Phase 8 |
 
 ## 2. Test environment (this PC, 2026-11-25)
@@ -130,7 +130,7 @@ Overall coverage is in section 9. Gaps that remain, and why:
 | Area | Status | Why / what would be needed |
 |---|---|---|
 | Screen readers (NVDA, JAWS, VoiceOver) | ⬜ Not tested | axe checks rules automatically; whether the page *makes sense* when read aloud needs a person (MAN-X1). axe also marks colour contrast as "needs review" on 5 views (section 9). |
-| Firefox, Safari, Edge, real phones | ⬜ Not tested | Only Chrome 158 on Windows (this PC) and Playwright's Chromium (cloud). Mobile = a 375 px Chrome viewport. |
+| Firefox, Safari, automated tests on real phones | ⬜ Not tested | Only Chrome 158 on Windows (this PC) and Playwright's Chromium (cloud), plus Edge for one check (MAN-X2). Mobile = a 375 px Chrome viewport; real phones were checked manually by the author only. |
 | Load, performance, concurrency | ⬜ Not tested | No tool or target was defined; FinTrack makes **no** speed or scalability claims. Race conditions between simultaneous requests are not tested. |
 | Render deployment | Run in Phase 8 | See [`phase8-live-test-run.md`](phase8-live-test-run.md): HTTPS certificate, proxy, HSTS, DB TLS and authenticated requests checked on the live site; the Secure cookie attribute is still to be seen in a browser. |
 | Session expiry after 2 h of inactivity | ⬜ Not tested in real time | E2E-23 deletes the session to simulate expiry; the 2-hour timer itself is configuration (`env.sessionMaxAgeMs`). |

@@ -38,7 +38,7 @@ guarantee. Each item links to where it is explained in detail. Status as of 2026
 | Not tested | Why | Source |
 |---|---|---|
 | Screen readers | Needs a person; axe checks rules automatically, not whether the page makes sense when read aloud | [Test plan §7](testing/test-plan-and-results.md) |
-| Firefox, Safari, real phones | Only Chrome (and Edge for one check) on Windows; "mobile" = a 375 px Chrome viewport | [Test plan §7](testing/test-plan-and-results.md) |
+| Firefox, Safari, automated tests on real phones | Only Chrome (and Edge for one check) on Windows; "mobile" = a 375 px Chrome viewport; the author's manual phone check was not recorded step by step | [Test plan §7](testing/test-plan-and-results.md) |
 | Load, performance, concurrency | No target was defined; FinTrack makes no speed or scalability claims | [Test plan §7](testing/test-plan-and-results.md) |
 | Session expiry in real time (2 h idle) | Simulated by deleting the session | [Test plan §7](testing/test-plan-and-results.md) |
 | Scripted browser journey on the live site | Not run on the live URL (it registers users and types passwords there); run locally only | [Phase 8 test run §3](testing/phase8-live-test-run.md) |
