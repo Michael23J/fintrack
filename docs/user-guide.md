@@ -30,6 +30,7 @@ An account is anywhere you keep money: cash, a card, a bank account, savings.
 - **Add transaction:** choose *Expense* or *Income*, the amount, the date, the account and a category. The description is optional.
 - The list shows the newest first. Use **Search & filters** to search descriptions, filter by type, account, category, dates or amount, and sort by date or amount. Your filters stay in the page address, so you can bookmark them.
 - Use the pencil to edit and the bin to delete (you are asked to confirm). On a phone these are under the **⋯** button.
+- **Export CSV** (above the list) downloads every transaction that matches the current filters — all pages, not only the one on screen — as a `.csv` file for Excel or Google Sheets. One file holds at most 10,000 transactions; for more, filter by date and export in parts. If Excel shows everything in one column, open the file with *Data → From Text/CSV*.
 
 ![Transactions](testing/phase5-screenshots/desktop-transactions.jpg)
 

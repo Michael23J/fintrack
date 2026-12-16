@@ -23,13 +23,19 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--base", default="http://localhost:3000")
 parser.add_argument("--out", default=".")
 parser.add_argument("--chrome", default=None)
+parser.add_argument("--browser", choices=["chromium", "firefox", "moz-firefox", "webkit"], default="chromium",
+                    help="Playwright browser; moz-firefox = the installed Firefox over WebDriver BiDi; "
+                         "--chrome applies to chromium only")
 args = parser.parse_args()
 BASE = args.base.rstrip("/")
 AXE = Path(__file__).resolve().parents[2] / "node_modules" / "axe-core" / "axe.min.js"
 TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]
+# axe-core is loaded with evaluate(), not as an inline <script> tag: the strict CSP blocks inline
+# scripts, and Firefox (unlike Chrome) does not let the test tool bypass the CSP.
+AXE_SOURCE = AXE.read_text(encoding="utf-8") + "\n;true"
 
 def audit(page, name):
-    page.add_script_tag(path=str(AXE))
+    page.evaluate(AXE_SOURCE)
     result = page.evaluate("tags => axe.run(document, { runOnly: { type: 'tag', values: tags } })", TAGS)
     violations = [{
         "page": name,
@@ -47,10 +53,17 @@ def audit(page, name):
 
 report = []
 with sync_playwright() as p:
-    launch = {"args": ["--no-sandbox"]}
-    if args.chrome:
-        launch["executable_path"] = args.chrome
-    browser = p.chromium.launch(**launch)
+    launch = {}
+    if args.browser == "chromium":
+        launch["args"] = ["--no-sandbox"]
+        if args.chrome:
+            launch["executable_path"] = args.chrome
+    if args.browser == "moz-firefox":
+        browser = p.firefox.launch(channel="moz-firefox")
+    else:
+        browser = getattr(p, args.browser).launch(**launch)
+    ENGINE = f"{args.browser} {browser.version}"
+    print(f"Browser: {ENGINE}")
     ctx = browser.new_context(viewport={"width": 1366, "height": 900}, bypass_csp=True)
     page = ctx.new_page()
 
@@ -92,6 +105,6 @@ with sync_playwright() as p:
 total = sum(len(r["violations"]) for r in report)
 out = Path(args.out)
 out.mkdir(parents=True, exist_ok=True)
-(out / "accessibility-results.json").write_text(json.dumps({"rulesets": TAGS, "violations_total": total, "pages": report}, indent=2))
+(out / "accessibility-results.json").write_text(json.dumps({"browser": ENGINE, "rulesets": TAGS, "violations_total": total, "pages": report}, indent=2))
 print(f"\nTotal violations: {total}")
 sys.exit(0 if total == 0 else 1)

@@ -7,19 +7,23 @@
 //
 //   node scripts/test-report.js
 //
-// Inputs (docs/testing/phase7-local/): jest-results.json, coverage-summary.json,
-// screenshots/e2e-results.json, resilience-results.json, accessibility-results.json,
-// mutation-checks.json, mutation-checks-run1.json.
+// Inputs (docs/testing/hardening-local/, the full re-run of 2026-12-16): jest-results.json,
+// coverage-summary.json, screenshots/e2e-results.json, resilience-results.json,
+// accessibility-results.json, mutation-checks.json, load-test-results.json, and the same browser
+// files from other engines in firefox/ and webkit/ (shown in the run summary when present).
+// The first mutation run of Phase 7 (defect T-02) stays in docs/testing/phase7-local/.
 const fs = require('node:fs');
 const path = require('node:path');
 
 const DOCS = path.join(__dirname, '..', '..', 'docs', 'testing');
-const EVIDENCE = path.join(DOCS, 'phase7-local');
+const EVIDENCE_DIR = 'hardening-local';
+const EVIDENCE = path.join(DOCS, EVIDENCE_DIR);
 const DOC = path.join(DOCS, 'test-plan-and-results.md');
 const BEGIN = '<!-- BEGIN GENERATED RESULTS -->';
 const END = '<!-- END GENERATED RESULTS -->';
 
-const read = (file) => JSON.parse(fs.readFileSync(path.join(EVIDENCE, file), 'utf8'));
+const read = (file, dir = EVIDENCE) => JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+const readIf = (file) => (fs.existsSync(path.join(EVIDENCE, file)) ? read(file) : null);
 const cell = (value, max = 160) => {
   let s = String(value ?? '').replace(/\s+/g, ' ').trim();
   if (s.length > max) s = `${s.slice(0, max - 1)}…`;
@@ -30,8 +34,8 @@ const row = (cells) => `| ${cells.join(' | ')} |`;
 // ---- categories (the four groups the coursework asks for) -------------------------------
 // Ordered rules: the first matching rule wins. Anything not matched is "Functional".
 const CATEGORY_RULES = [
-  ['Security', /^(SEC-|OWN-|AUTH-(09|1[1-7])$|DB-S1[01]$|PAGE-0[57]$|LOG-0[24]$|MISC-02$|USR-05$|E2E-(08|2[2478])$|RES-0[78]$)/],
-  ['Validation', /^(AUTH-0[4-8]$|ACC-(0[3489]|10)$|CAT-0[24]$|TX-(0[56]|13|15|16)$|BUD-0[34]$|DASH-03$|USR-0[23]$|UNIT-(1\d|2[0-4])$|DB-S(0\d|1[25678]|23)$)/],
+  ['Security', /^(SEC-|OWN-|CSV-0[167]$|UNIT-27$|AUTH-(09|1[1-7])$|DB-S1[01]$|PAGE-0[57]$|LOG-0[24]$|MISC-02$|USR-05$|E2E-(08|2[2478])$|RES-0[78]$)/],
+  ['Validation', /^(CSV-0[58]$|E2E-37$|AUTH-0[4-8]$|ACC-(0[3489]|10)$|CAT-0[24]$|TX-(0[56]|13|15|16)$|BUD-0[34]$|DASH-03$|USR-0[23]$|UNIT-(1\d|2[0-4])$|DB-S(0\d|1[25678]|23)$)/],
   ['Functional', /^DB-S1[34]$/], // money exactness and the balance view: "dashboard maths"
   ['Integration', /^(PAGE-|DB-S|MISC-|ARCH-|LOG-|E2E-|RES-)/],
 ];
@@ -56,7 +60,7 @@ const TRACE = [
   ['FR-14', 'Profile and settings', [...range('USR-', 1, 6), 'E2E-17', 'E2E-19']],
   ['FR-15', 'Default categories for each new user', ['AUTH-03']],
   ['FR-16', 'Transfers between own accounts', [], 'Out of scope (Could) — not implemented, so not tested.'],
-  ['FR-17', 'CSV export', [], 'Not implemented (Could) — not tested.'],
+  ['FR-17', 'CSV export', [...range('CSV-', 1, 8), ...range('UNIT-', 25, 28), 'E2E-36', 'E2E-37'], 'Added after Phase 8. Mutations M-12 (CSV injection), M-13 (10,000-row cap).'],
   ['DB-01', 'Normalised schema', range('DB-S', 1, 24), 'Constraint behaviour is tested; normalisation itself is argued in 06-database-design.md.'],
   ['DB-02', 'PK / FK / NOT NULL / UNIQUE / CHECK constraints', [...range('DB-S', 1, 12), ...range('DB-S', 15, 18), 'DB-S23']],
   ['DB-03', 'Money as NUMERIC(14,2), never float', ['DB-S13', 'UNIT-10', 'UNIT-11', 'ACC-02']],
@@ -87,7 +91,7 @@ const TRACE = [
   ['SEC-08', 'CSRF mitigation', range('SEC-X', 1, 4)],
   ['SEC-09', 'Helmet security headers', [...range('SEC-H', 1, 4), 'SEC-P03', 'PAGE-03']],
   ['SEC-10', 'CORS configuration', ['SEC-C01', 'SEC-C02']],
-  ['SEC-11', 'Rate limiting', [...range('SEC-RL', 1, 3), 'RES-07', 'RES-08']],
+  ['SEC-11', 'Rate limiting', [...range('SEC-RL', 1, 8), 'RES-07', 'RES-08'], 'Counters in PostgreSQL since ADR-012 (SEC-RL04–08); mutations M-14…M-17.'],
   ['SEC-12', 'Request body size limit', ['AUTH-09']],
   ['SEC-13', 'Secrets only in environment variables', [], 'Checked by hand, not unit-testable: `.env` is git-ignored (`git check-ignore`) and the files to be committed were scanned for the real secret values (0 hits).'],
   ['SEC-14', 'Safe error messages', ['SEC-E01', 'MISC-03']],
@@ -98,7 +102,7 @@ const TRACE = [
   ['UI-02', 'Bootstrap 5 + vanilla JS + Fetch API', ['PAGE-05', 'PAGE-06']],
   ['UI-03', 'Responsive navigation and layout', ['E2E-25', 'E2E-26', 'E2E-35'], 'E2E-35: tables fit at 320 px (D-08).'],
   ['UI-04', 'Accessible forms', ['A11Y'], 'Automated axe rules only; screen reader and keyboard-only use are in the manual checklist.'],
-  ['UI-05', 'Loading, empty and error states', ['E2E-04', 'E2E-34', 'PAGE-08', ...range('RES-', 1, 6)], 'PAGE-08: own 404 page (D-07); E2E-34: no-accounts state (D-06).'],
+  ['UI-05', 'Loading, empty and error states', ['E2E-04', 'E2E-34', 'E2E-38', 'PAGE-08', ...range('RES-', 1, 6)], 'PAGE-08: own 404 page (D-07); E2E-34: no-accounts state (D-06); E2E-38: no false "Cannot reach the server" when a page is left (D-09, found in Firefox).'],
   ['UI-06', 'Confirmation before destructive actions', ['E2E-30', 'E2E-31'], 'Added in Phase 7.'],
   ['UI-07', 'Toasts after actions', ['E2E-03', 'E2E-17', 'E2E-19']],
   ['UI-08', 'Chart.js visualisations', ['E2E-15', 'DASH-01', 'DASH-02'], 'The browser check only proves the charts render; their numbers are checked through the API (DASH-01/02).'],
@@ -113,7 +117,7 @@ const TRACE = [
   ['NET-08', 'Hosting, reverse proxy, TLS termination', ['SEC-P01', 'SEC-P02'], 'Proxy simulated locally; trust proxy proven on the live site (LIVE-10) — docs/testing/phase8-live-test-run.md.'],
   ['WS-01', 'Start command, Node version pinned', [], 'Live deploy log: Node 24.22.3 from engines, migrations then server (LIVE-01) — docs/testing/phase8-live-test-run.md.'],
   ['WS-02', 'Port binding via process.env.PORT', [], 'Observed on this PC ("listening on port 3000") and on Render ("listening on port 10000", LIVE-01).'],
-  ['WS-03', 'Startup checks (DB reachable, env vars)', [], 'Not automated in the Phase 7 run above; automated since Phase 8 (startup tests, mutations M-10/M-11) — docs/testing/phase8-live-test-run.md §1.'],
+  ['WS-03', 'Startup checks (DB reachable, env vars)', ['MISC-05', 'MISC-06'], 'Mutations M-10/M-11.'],
   ['WS-04', 'Graceful shutdown', [], 'Observed on this PC: Ctrl+C printed "SIGINT received: closing HTTP server and database pool...". Windows cannot send SIGTERM to Node for an automated test. On Render the SIGTERM line appears in the live logs since Phase 8 (LIVE-21, docs/testing/phase8-live-test-run.md).'],
   ['WS-05', 'Production logging without secrets', ['LOG-01', 'LOG-02', 'LOG-03', 'LOG-04', 'SEC-P04'], 'Found defect D-01. Mutations M-04, M-05.'],
   ['WS-06', 'Health check endpoint', ['MISC-01', 'MISC-03', 'MISC-04'], 'Mutation M-03.'],
@@ -127,6 +131,8 @@ const TRACE = [
   ['DEP-02', 'PostgreSQL hosted', [], 'Neon (ADR-011): LIVE-13…16 — docs/testing/phase8-live-test-run.md.'],
   ['DEP-03', 'Production env vars, migrations, HTTPS, CORS, logging', [], 'Live: LIVE-01, 03–05, 09, 10, 15 — docs/testing/phase8-live-test-run.md.'],
   ['DEP-04', 'Live URL tested with real journeys', [], 'Owner registered, logged in and used the live site (LIVE-16, LIVE-19); scripted browser journey on the live URL NOT RUN yet.'],
+  ['DEP-05', 'Backup restored at least once', range('BACKUP-', 1, 7), 'Live backup restored into a local scratch database, every table identical: docs/testing/hardening-live/backup-restore-check.txt.'],
+  ['TST-06', 'Load test with a target set before the run', [], 'Not a pass/fail test: LOAD-01…05 in load-test-results.json (summary above).'],
   ['DOC-01', 'Project documentation set', [], NOT_TESTABLE],
   ['REP-01', 'Report', [], NOT_TESTABLE],
   ['REP-02', 'Critical evaluation', [], NOT_TESTABLE],
@@ -142,7 +148,16 @@ const e2e = read(path.join('screenshots', 'e2e-results.json'));
 const resilience = read('resilience-results.json');
 const a11y = read('accessibility-results.json');
 const mutation = read('mutation-checks.json');
-const mutationRun1 = read('mutation-checks-run1.json');
+const mutationRun1 = read('mutation-checks-run1.json', path.join(DOCS, 'phase7-local'));
+const load = readIf('load-test-results.json');
+const OTHER_ENGINES = ['firefox', 'webkit'].map((dir) => ({
+  dir,
+  journey: readIf(path.join(dir, 'screenshots', 'e2e-results.json')),
+  a11y: readIf(path.join(dir, 'accessibility-results.json')),
+  resilience: readIf(path.join(dir, 'resilience-results.json')),
+})).filter((e) => e.journey || e.a11y || e.resilience);
+const engineName = (json, fallback) => (json && json.browser) || fallback;
+const screenshots = fs.readdirSync(path.join(EVIDENCE, 'screenshots')).filter((f) => f.endsWith('.png')).length;
 const coverage = read('coverage-summary.json').total;
 
 const checks = [];
@@ -189,16 +204,26 @@ const date = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
 const jestCounts = (s) => `${jest[`numPassed${s}`]} passed, ${jest[`numFailed${s}`]} failed, ${jest[`numPending${s}`]} not run`;
 const a11yViolations = a11y.violations_total;
 const out = [];
-out.push(`_Generated by \`backend/scripts/test-report.js\` from the files in \`docs/testing/phase7-local/\`. Do not edit by hand._`, '');
+out.push(`_Generated by \`backend/scripts/test-report.js\` from the files in \`docs/testing/${EVIDENCE_DIR}/\`. Do not edit by hand._`, '');
 out.push('### Run summary (this PC)', '');
 out.push(row(['Suite', 'Tool', 'Result', 'Evidence file']), row(['---', '---', '---', '---']));
 out.push(row(['Automated API, database, unit and security tests (`npm test`)', `Jest, started ${date(jest.startTime)} UTC`,
   `**${jest.numPassedTests}/${jest.numTotalTests} passed** (${jestCounts('TestSuites').replace(/passed/, 'suites passed')})`, '`jest-results.json`']));
 out.push(row(['Code coverage (`npm run test:coverage`)', 'Jest + Istanbul',
   `statements ${coverage.statements.pct}% · branches ${coverage.branches.pct}% · functions ${coverage.functions.pct}% · lines ${coverage.lines.pct}%`, '`coverage-summary.json`']));
-out.push(row(['End-to-end browser journey', 'Playwright + Chrome', `**${e2e.passed}/${e2e.total} passed**`, '`screenshots/e2e-results.json` + 13 screenshots']));
-out.push(row(['Resilience (offline, 500, slow API, rate limit)', 'Playwright + Chrome', `**${resilience.passed}/${resilience.passed + resilience.failed} passed**`, '`resilience-results.json`']));
-out.push(row(['Accessibility (axe-core, WCAG 2.0/2.1 A + AA)', 'Playwright + Chrome', `**${a11yViolations} violations** on ${a11y.pages.length} views`, '`accessibility-results.json`']));
+out.push(row(['End-to-end browser journey', `Playwright + ${engineName(e2e, 'Chrome')}`, `**${e2e.passed}/${e2e.total} passed**`, `\`screenshots/e2e-results.json\` + ${screenshots} screenshots`]));
+out.push(row(['Resilience (offline, 500, slow API, rate limit)', `Playwright + ${engineName(resilience, 'Chrome')}`, `**${resilience.passed}/${resilience.passed + resilience.failed} passed**`, '`resilience-results.json`']));
+out.push(row(['Accessibility (axe-core, WCAG 2.0/2.1 A + AA)', `Playwright + ${engineName(a11y, 'Chrome')}`, `**${a11yViolations} violations** on ${a11y.pages.length} views`, '`accessibility-results.json`']));
+for (const e of OTHER_ENGINES) {
+  if (e.journey) out.push(row(['End-to-end browser journey (same script)', `Playwright + ${engineName(e.journey, e.dir)}`, `**${e.journey.passed}/${e.journey.total} passed**`, `\`${e.dir}/screenshots/e2e-results.json\``]));
+  if (e.resilience) out.push(row(['Resilience (same script)', `Playwright + ${engineName(e.resilience, e.dir)}`, `**${e.resilience.passed}/${e.resilience.passed + e.resilience.failed} passed**`, `\`${e.dir}/resilience-results.json\``]));
+  if (e.a11y) out.push(row(['Accessibility (same script)', `Playwright + ${engineName(e.a11y, e.dir)}`, `**${e.a11y.violations_total} violations** on ${e.a11y.pages.length} views`, `\`${e.dir}/accessibility-results.json\``]));
+}
+if (load) {
+  const worst = Math.max(...load.scenarios.filter((x) => x.connections === 10).map((x) => x.latencyMs.p95));
+  out.push(row(['Load test (LOAD-01…05, target set before the run)', `${load.tool}, ${load.date.slice(0, 16).replace('T', ' ')} UTC`,
+    `**${load.scenarios.filter((x) => x.meetsTarget).length}/${load.scenarios.length} scenarios met the target**; worst p95 at 10 connections ${worst} ms`, '`load-test-results.json`']));
+}
 out.push(row(['Mutation check', '`backend/scripts/mutation-check.js`',
   `**${mutation.killed}/${mutation.total} mutants killed** (first run: ${mutationRun1.killed}/${mutationRun1.total} — see Defects T-02)`, '`mutation-checks.json`, `mutation-checks-run1.json`']));
 out.push('');
@@ -275,7 +300,7 @@ const updated = `${doc.slice(0, start + BEGIN.length)}\n${out.join('\n')}\n${doc
 fs.writeFileSync(DOC, updated);
 
 const known = new Set(checks.map((c) => c.id));
-const TEST_ID = /\b(?:(?:AUTH|ACC|CAT|TX|BUD|DASH|USR|OWN|PAGE|UNIT|LOG|ARCH|MISC|E2E|RES)-\d+[a-z]?|DB-S\d+|SEC-(?:H|RL|C|X|S|E|P)\d+)\b/g;
+const TEST_ID = /\b(?:(?:AUTH|ACC|CAT|TX|BUD|DASH|USR|OWN|PAGE|UNIT|LOG|ARCH|MISC|E2E|RES|CSV|BACKUP)-\d+[a-z]?|DB-S\d+|SEC-(?:H|RL|C|X|S|E|P)\d+)\b/g;
 const handWritten = updated.slice(0, updated.indexOf(BEGIN)) + updated.slice(updated.indexOf(END));
 const unknown = [...new Set(handWritten.match(TEST_ID) || [])].filter((id) => !known.has(id));
 console.log(`Wrote ${checks.length} checks into ${path.relative(process.cwd(), DOC)}`);

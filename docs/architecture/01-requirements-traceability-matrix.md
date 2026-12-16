@@ -1,6 +1,6 @@
 # FinTrack — Requirements Traceability Matrix (RTM)
 
-**Version:** 0.8 (Phase 8) · **Date:** 2026-11-29
+**Version:** 0.9 · **Date:** 2026-12-16 (additions after Phase 8)
 
 > Phase 7: every row below was re-checked against the test results on the development PC. The authoritative,
 > generated mapping "requirement → checks → result" is in
@@ -46,7 +46,7 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | FR-14 | Manage profile and settings (name, base currency, password change) | M | 3–5 | `/api/users/me` PATCH; `/api/users/me/password`; `profile.html` | API + E2E-17–19 (phase5-frontend-test-run.md) | ✅ Verified (API + browser) |
 | FR-15 | Default categories created for each new user | S | 3 | Inserted in the same DB transaction as the user | AUTH-03 + E2E-18 (new user's "Food & groceries") | ✅ Verified (API + browser) |
 | FR-16 | Transfers between a user's own accounts | C | — | Not required by the spec | — | ➖ Future work |
-| FR-17 | CSV export of transactions | C | — | Only if time allows | — | ⬜ |
+| FR-17 | CSV export of transactions | C | after 8 | `GET /api/transactions/export` (same filters as the list, all pages, max 10,000 rows), CSV injection protection in `src/utils/csv.js`; **Export CSV** button on `transactions.html` | CSV-01…08, UNIT-25…28, E2E-36/37; mutants M-12/M-13 | ✅ Verified (2026-12-16 full run, `docs/testing/hardening-local/`) |
 
 ## 2. Database requirements
 
@@ -92,7 +92,7 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | SEC-08 | CSRF mitigation | M | 4 | `SameSite` cookie + Origin header check on state-changing requests | SEC-X01–X04 + mutation check | ✅ Verified |
 | SEC-09 | Helmet security headers (verified, not just installed) | M | 4 | `helmet()` with explicit CSP | SEC-H01–H04 (real response headers inspected) | ✅ Verified |
 | SEC-10 | CORS configuration | M | 4 | Same-origin by default; explicit allow-list, no `*` with credentials | SEC-C01, SEC-C02 | ✅ Verified |
-| SEC-11 | Rate limiting | M | 4 | `express-rate-limit` on `/api/auth/*` (and lighter global limit) | SEC-RL01–RL03 + mutation check | ✅ Verified |
+| SEC-11 | Rate limiting | M | 4 | `express-rate-limit` on `/api/auth/*` (and lighter global limit); since 2026-12-16 the counters are in PostgreSQL (`rate_limit_hits`, migration 008, ADR-012): kept across restarts, shared by all instances | SEC-RL01–RL08; mutants M-14…M-17 | ✅ Verified (2026-12-16 full run, `docs/testing/hardening-local/`) |
 | SEC-12 | Request body size limit | M | 4 | `express.json({ limit: '10kb' })` | AUTH-09 (413) | ✅ Verified |
 | SEC-13 | Secrets in environment variables only | M | 3 | `.env` (git-ignored) + `.env.example` | Manual, 2026-11-25: `git check-ignore .env`; files to be committed scanned for the real secret values → 0 hits | ✅ Verified (manual) |
 | SEC-14 | Safe error messages (no stack traces / SQL in prod) | M | 4 | Error handler hides internals when `NODE_ENV=production` | SEC-E01 (forced 500) | ✅ Verified |
@@ -108,7 +108,7 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | UI-02 | Bootstrap 5 + vanilla JS + Fetch API | M | 5 | Shared `api.js` fetch wrapper | Code review; PAGE-05/06 | ✅ Verified |
 | UI-03 | Responsive navigation, desktop + mobile | M | 5 | Bootstrap navbar/collapse | E2E-25/26 at 375 px; desktop screenshots 1366 px | ✅ Verified |
 | UI-04 | Accessible forms (labels, ARIA, keyboard, contrast) | M | 5 | `<label for>`, `aria-live` for errors | axe-core WCAG 2.0/2.1 A+AA: 0 violations on 9 views (7 contrast issues fixed). No screen-reader test (limitation) | ✅ Verified (automated) |
-| UI-05 | Loading, empty, and error states | M | 5 | Shared UI helpers | E2E-04 + RES-01–05 (offline, 500, slow API) | ✅ Verified |
+| UI-05 | Loading, empty, and error states | M | 5 | Shared UI helpers | E2E-04, E2E-38 (no false error when a page is left, D-09) + RES-01–05 (offline, 500, slow API) | ✅ Verified |
 | UI-06 | Confirmation dialogs for destructive actions | M | 5 | Bootstrap modal | E2E-30 (Cancel keeps the item), E2E-31 (Confirm deletes it) — added in Phase 7 | ✅ Verified |
 | UI-07 | Feedback after actions (toasts) | M | 5 | Bootstrap toast | E2E-03/17/19 toasts | ✅ Verified |
 | UI-08 | Meaningful Chart.js visualisations | M | 5 | Spending by category (doughnut), income vs expense by month (bar), budget usage | E2E-15; palette validated for colour-blind separation | ✅ Verified |
@@ -143,11 +143,12 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 
 | ID | Requirement | Pri | Phase | Planned implementation | Status |
 |---|---|---|---|---|---|
-| TST-01 | Functional tests (register, login, accounts, transactions, budgets, dashboard maths) | M | 7 | 50 functional checks (Jest + browser), all PASS on this PC 2026-11-27; coverage lines 98.21% / branches 80.42% | ✅ Verified |
-| TST-02 | Validation tests (missing fields, formats, negative amounts, invalid dates, duplicates, invalid IDs) | M | 7 | 98 validation checks (API, DB constraints, UNIT-10–24, TX-15/16), all PASS | ✅ Verified |
-| TST-03 | Security tests (no auth, cross-user, SQLi, XSS input, rate limit) | M | 7 | 70 security checks incl. production mode SEC-P01–P04 and AUTH-17, all PASS; mutation checks 11/11 killed (2026-11-29, `docs/testing/phase8-local/mutation-checks.json`) | ✅ Verified |
-| TST-04 | Integration tests (frontend↔backend, backend↔DB, full journeys) | M | 7 | 75 integration checks incl. browser journey 36/36 + resilience 8/8 in Chrome on this PC; Render run in Phase 8 | ✅ Verified (local) |
-| TST-05 | Test log: expected vs actual, pass/fail/not run, defects fixed, retests | M | 7 | `docs/testing/test-plan-and-results.md`, generated from real Jest/Playwright/axe JSON; defects D-01…D-08 (D-04…D-08 from the 2026-11-27 re-check) + test defects T-01–T-03, each with a failing test before the fix and a retest; 29-step checklist run manually by the author and re-checked with an AI browser-automation assistant (27 as expected, 6 usability notes O-1–O-6 — O-1/O-2 fixed, screen reader not run) | ✅ Verified |
+| TST-01 | Functional tests (register, login, accounts, transactions, budgets, dashboard maths) | M | 7 | 70 functional checks (Jest + browser), all PASS on this PC 2026-12-16 (full re-run, `docs/testing/hardening-local/`); coverage lines 97.91% / branches 80.19% | ✅ Verified |
+| TST-02 | Validation tests (missing fields, formats, negative amounts, invalid dates, duplicates, invalid IDs) | M | 7 | 101 validation checks (API, DB constraints, UNIT-10–24, TX-15/16, CSV-05/08, E2E-37), all PASS 2026-12-16 | ✅ Verified |
+| TST-03 | Security tests (no auth, cross-user, SQLi, XSS input, rate limit) | M | 7 | 79 security checks incl. production mode SEC-P01–P04, AUTH-17, rate-limit store SEC-RL04–08 and CSV injection CSV-07, all PASS 2026-12-16; mutation checks 17/17 killed (`docs/testing/hardening-local/mutation-checks.json`) | ✅ Verified |
+| TST-04 | Integration tests (frontend↔backend, backend↔DB, full journeys) | M | 7 | 79 integration checks; browser journey 39/39, resilience 8/8 and axe 0 violations in Chrome 159, Firefox 162 and WebKit 27.2 on this PC (2026-12-16); Render run in Phase 8 | ✅ Verified (local) |
+| TST-05 | Test log: expected vs actual, pass/fail/not run, defects fixed, retests | M | 7 | `docs/testing/test-plan-and-results.md`, generated from real Jest/Playwright/axe JSON; defects D-01…D-10 (D-04…D-08 from the 2026-11-27 re-check, D-09/D-10 from the 2026-12-16 additions) + test defects T-01–T-04, each with a failing test before the fix and a retest; 29-step checklist run manually by the author and re-checked with an AI browser-automation assistant (27 as expected, 6 usability notes O-1–O-6 — O-1/O-2 fixed, screen reader not run) | ✅ Verified |
+| TST-06 | Load test with a target set before the run | C | after 8 | `tests/load/load-test.js` (autocannon 9.0.0) on this PC, 2026-12-16: LOAD-01…05 (health, transaction list, dashboard summary, list at 50 connections, create transaction) — all meet the target (10 connections: only 2xx, no errors, p95 < 500 ms; measured p95 6–19 ms; 50 connections: p95 68 ms, no errors). Rate-limit counter update: median 0.74 ms vs `SELECT 1` 0.13 ms. `docs/testing/hardening-local/load-test-results.json`. Not measured on Render/Neon | ✅ Verified (this PC only) |
 
 ## 9. Deployment requirements
 
@@ -157,6 +158,7 @@ Priority: **M** = Must, **S** = Should, **C** = Could (MoSCoW).
 | DEP-02 | PostgreSQL hosted | M | 8 | Neon free plan, PostgreSQL 18, AWS Frankfurt (ADR-011), direct connection string (CFG-07). The first deploy used Render Postgres, which expires ~2026-12-28. LIVE-13…16 (an account created after the switch is read back on the live site) | ✅ Verified (live) |
 | DEP-03 | Env vars, migrations, HTTPS, CORS, logging in production | M | 8 | `render.yaml` + one dashboard value (`DATABASE_URL`), migrations in the start command, HTTPS/HSTS, same origin (no CORS) + Origin check, JSON logs — LIVE-01, 03–05, 09, 10, 15 | ✅ Verified (live) |
 | DEP-04 | Live URL tested with real user journeys before claiming success | M | 8 | Owner registered, logged in and used the dashboard on the live site (LIVE-16, LIVE-19); scripted browser journey on the live URL not run yet | 🟨 Partly verified |
+| DEP-05 | Backup of the live database that has been restored at least once | C | after 8 | `backend/scripts/db-backup.ps1` + `db-backup.js` (ADR-013): `pg_dump` over `sslmode=verify-full`, restore into a local scratch database, every table compared (row count + MD5). Live run 2026-12-16: PASS, 6 backed-up tables + `schema_migrations` identical (`docs/testing/hardening-live/backup-restore-check.txt`); unit tests BACKUP-01…07. Daily schedule optional; restore back into Neon not tested | ✅ Verified (restore into local PostgreSQL) |
 
 ## 10. Documentation & report requirements
 

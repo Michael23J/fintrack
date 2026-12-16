@@ -1,0 +1,76 @@
+{
+  "browser": "webkit 27.2",
+  "rulesets": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa"
+  ],
+  "violations_total": 0,
+  "pages": [
+    {
+      "page": "login",
+      "passes": 15,
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    },
+    {
+      "page": "register",
+      "passes": 22,
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    },
+    {
+      "page": "dashboard",
+      "passes": 27,
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "page": "transactions",
+      "passes": 25,
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    },
+    {
+      "page": "accounts",
+      "passes": 26,
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "page": "budgets",
+      "passes": 26,
+      "violations": [],
+      "incomplete": []
+    },
+    {
+      "page": "profile",
+      "passes": 23,
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    },
+    {
+      "page": "transaction form + errors",
+      "passes": 29,
+      "violations": [],
+      "incomplete": [
+        "color-contrast"
+      ]
+    },
+    {
+      "page": "delete confirmation",
+      "passes": 27,
+      "violations": [],
+      "incomplete": []
+    }
+  ]
+}

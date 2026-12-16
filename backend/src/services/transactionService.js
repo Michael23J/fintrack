@@ -32,6 +32,22 @@ async function list(userId, filters) {
   };
 }
 
+// One export builds the whole file in memory, so it is capped; a user with more matching
+// transactions narrows the filters (for example a date range) and exports in parts.
+const MAX_EXPORT_ROWS = 10000;
+
+async function listForExport(userId, filters) {
+  const items = await transactionRepository.listForExport(userId, filters, MAX_EXPORT_ROWS);
+  if (items.length > MAX_EXPORT_ROWS) {
+    throw AppError.badRequest(
+      'More than 10,000 transactions match. Narrow the filters, for example by date, and export again.',
+      [],
+      'EXPORT_TOO_LARGE',
+    );
+  }
+  return items;
+}
+
 async function get(userId, transactionId) {
   const transaction = await transactionRepository.findById(userId, transactionId);
   if (!transaction) throw AppError.notFound('Transaction');
@@ -60,4 +76,6 @@ async function remove(userId, transactionId) {
   if (!deleted) throw AppError.notFound('Transaction');
 }
 
-module.exports = { list, get, create, update, remove };
+module.exports = {
+  list, listForExport, get, create, update, remove, MAX_EXPORT_ROWS,
+};

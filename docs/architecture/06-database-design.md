@@ -2,7 +2,7 @@
 
 **Version:** 0.3 · **Date:** 2026-12-01 · **DBMS:** PostgreSQL 18 (local 18.3; live on Neon 18.7, ADR-011). The Phase 2
 schema tests were first run on PostgreSQL 16.15.
-**Source of truth:** `database/migrations/001–007_*.sql`. If this document and the SQL disagree, the SQL wins.
+**Source of truth:** `database/migrations/001–008_*.sql`. If this document and the SQL disagree, the SQL wins.
 
 ## 1. ER diagram
 
@@ -71,7 +71,7 @@ erDiagram
     }
 ```
 
-Supporting objects (not in the diagram): `session` (login sessions, ADR-002), `schema_migrations` (which migration files have run), and the view `account_balances`. Every table also has `created_at`/`updated_at`; `updated_at` is maintained by a trigger.
+Supporting objects (not in the diagram): `session` (login sessions, ADR-002), `rate_limit_hits` (rate-limit counters, migration 008, ADR-012), `schema_migrations` (which migration files have run), and the view `account_balances`. Every table in the diagram also has `created_at`/`updated_at`; `updated_at` is maintained by a trigger.
 
 ## 2. Every relationship explained
 
@@ -159,6 +159,7 @@ The half-open range `>= start AND < next month` avoids end-of-month mistakes (no
 | `accounts_user_name_uq`, `categories_user_name_type_uq`, `budgets_user_category_month_key` | Uniqueness **and** "list my …" queries (leading `user_id`) |
 | `audit_logs_user_created_idx` | "Recent security events for user" |
 | `session_expire_idx` | Cleanup of expired sessions |
+| `rate_limit_hits_reset_at_idx` | Deleting expired rate-limit counters (ADR-012) |
 
 PostgreSQL does **not** automatically index foreign-key columns (MySQL/InnoDB does) — that's why the FK columns got explicit indexes.
 Not indexed: description search (`ILIKE '%text%'` can't use a normal B-tree index). Fine at this data size; `pg_trgm` would be the fix (future work).

@@ -1,0 +1,25 @@
+FinTrack database backup check
+
+Date (UTC):             2026-12-16T06:35:32Z
+Source:                 Neon (the live site's database), PostgreSQL 18.7 (1a43115)
+Connection:             TLS, sslmode=verify-full (certificate chain and host name checked)
+Tool:                   pg_dump (PostgreSQL) 18.3 on this PC
+Backup file:            fintrack-20261216-063532.dump, 34,531 bytes, pg_dump custom format, 10.4 s
+Rows not backed up:     session, rate_limit_hits (tables are restored empty, on purpose)
+Source unchanged during backup: yes (same fingerprint before and after, backed-up tables)
+Restored into:          scratch database "fintrack_restore_check" on this PC (PostgreSQL 18.3) in 0.7 s
+Neon-only column options left out: 55 (pg_attver; standard PostgreSQL rejects them)
+
+Table              Source rows  Restored rows  Result
+accounts                     5              5  identical
+audit_logs                  10             10  identical
+budgets                      5              5  identical
+categories                  26             26  identical
+schema_migrations            7              7  identical
+session                      1              0  data excluded on purpose
+transactions               178            178  identical
+users                        2              2  identical
+
+"identical" = same number of rows and the same MD5 of all rows (rows as text, UTC, sorted bytewise).
+
+RESULT: PASS - backup written and restored with identical data

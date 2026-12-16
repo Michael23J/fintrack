@@ -50,9 +50,11 @@ describe('rate limiting', () => {
     register: { windowMs: 60_000, limit: 2 },
     api: { windowMs: 60_000, limit: 1000 },
   };
+  // The counters are in the database (ADR-012): every test app gets fresh counters of its own.
+  const limitedOptions = () => ({ rateLimits: lowLimits, rateLimitKeyPrefix: uniqueEmail('rl') });
 
   test('SEC-RL01 4th FAILED login within the window -> 429; successful logins do not count', async () => {
-    const limitedApp = createApp({ rateLimits: lowLimits });
+    const limitedApp = createApp(limitedOptions());
     const { email } = await registerAgent();
 
     // Successful logins are skipped by the limiter.
@@ -71,7 +73,7 @@ describe('rate limiting', () => {
   });
 
   test('SEC-RL02 registration is limited per IP', async () => {
-    const limitedApp = createApp({ rateLimits: lowLimits });
+    const limitedApp = createApp(limitedOptions());
     const statuses = [];
     for (let i = 0; i < 3; i += 1) {
       const res = await request(limitedApp).post('/api/auth/register')
@@ -82,7 +84,7 @@ describe('rate limiting', () => {
   });
 
   test('SEC-RL03 responses include standard RateLimit headers', async () => {
-    const limitedApp = createApp({ rateLimits: lowLimits });
+    const limitedApp = createApp(limitedOptions());
     const res = await request(limitedApp).post('/api/auth/login').send({ email: uniqueEmail(), password: 'x' });
     // IETF draft-8 format: "<limit>-in-<window>"; r=<remaining>; t=<seconds until reset>
     expect(res.headers.ratelimit).toMatch(/"3-in-1min"; r=2; t=\d+/);

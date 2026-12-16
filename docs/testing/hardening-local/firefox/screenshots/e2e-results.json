@@ -1,0 +1,242 @@
+{
+  "browser": "moz-firefox 162.0",
+  "passed": 39,
+  "failed": 0,
+  "total": 39,
+  "results": [
+    {
+      "id": "E2E-01",
+      "description": "Anonymous visit to /dashboard redirects to login",
+      "passed": true,
+      "detail": "http://localhost:3000/login?next=%2Fdashboard"
+    },
+    {
+      "id": "E2E-02",
+      "description": "Register: mismatched confirmation shows a field error, no request",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-03",
+      "description": "Register: success logs in, lands on Accounts with a welcome toast",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-04",
+      "description": "Accounts: empty state shown for a new user",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-34",
+      "description": "No accounts yet: the transaction form shows 'You need an account first' and Save is disabled",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-05",
+      "description": "Accounts: two accounts created and listed with balances",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-06",
+      "description": "Accounts: duplicate name shows the server's 409 message in the form",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-07",
+      "description": "Transactions: server validation errors shown next to amount and date",
+      "passed": true,
+      "detail": "['amount', 'occurredOn']"
+    },
+    {
+      "id": "E2E-07b",
+      "description": "New transaction preselects an account in the main currency (UZS)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-08",
+      "description": "XSS: HTML/script in a description is shown as text and NOT executed",
+      "passed": true,
+      "detail": "window.__xss=None"
+    },
+    {
+      "id": "E2E-09",
+      "description": "Transactions: income shown with +, expense with \u2212",
+      "passed": true,
+      "detail": "'10 Nov 2026\\t\\n<img src=x onerror=\"window.__xss=1\"><script>window.__xss=2</script>\\n\\tFood & groceries\\tMain card\\t\u2212 UZS 45,000.00\\t\\n1 Nov 2026\\t\\nNovember salary\\n\\tSalary\\tMain card\\t+ UZS 5,000,000.00\\t'"
+    },
+    {
+      "id": "E2E-10",
+      "description": "Filter by type=expense returns 1 row and is kept in the URL",
+      "passed": true,
+      "detail": "http://localhost:3000/transactions?type=expense"
+    },
+    {
+      "id": "E2E-11",
+      "description": "Filters survive a page reload",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-36",
+      "description": "Export CSV downloads a .csv file with only the filtered rows (type=expense)",
+      "passed": true,
+      "detail": "fintrack-transactions-2026-12-16.csv: ['Date,Type,Amount,Currency,Account,Category,Description', '2026-11-10,expense,45000.00,UZS,Main card,Food & groceries,\"<img src=x onerror=\"\"window.__xss=1\"\"><script>window.__xss=2</script>\"']"
+    },
+    {
+      "id": "E2E-12",
+      "description": "Invalid filter range (from > to) shows the API's validation message",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-37",
+      "description": "Export CSV is disabled while the filters are invalid (nothing to export)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-13",
+      "description": "Budget: 45,000 of 50,000 (90%) is shown as 'Almost used'",
+      "passed": true,
+      "detail": " Almost used"
+    },
+    {
+      "id": "E2E-14",
+      "description": "Dashboard: KPI totals match the transactions entered",
+      "passed": true,
+      "detail": "UZS 5,000,000.00 / UZS 45,000.00 / UZS 4,955,000.00"
+    },
+    {
+      "id": "E2E-15",
+      "description": "Dashboard: both charts rendered (2 canvases)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-16",
+      "description": "Dashboard: total balance in base currency, USD shown separately",
+      "passed": true,
+      "detail": "UZS 5,955,000.00 / USD 200.00"
+    },
+    {
+      "id": "E2E-38",
+      "description": "Leaving a page while it is still loading shows no 'Cannot reach the server' error (D-09)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-17",
+      "description": "Profile: new category added",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-18",
+      "description": "Profile: delete is disabled for a category in use",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-30",
+      "description": "Delete confirmation: Cancel keeps the category (still there after reload)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-31",
+      "description": "Delete confirmation: confirming deletes the category (gone after reload)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-19",
+      "description": "Profile: password changed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-32",
+      "description": "Main currency now USD: the UZS budget is unchanged and the page does not say only USD counts",
+      "passed": true,
+      "detail": "Spending limits for November 2026. Each budget counts only expenses in its own currency; new budgets use your main currency (USD)."
+    },
+    {
+      "id": "E2E-33",
+      "description": "Copying last month's UZS budget never creates a USD budget with the same number",
+      "passed": true,
+      "detail": "No budgets for December 2026 yet.\n\nAdd budget\nCopy last month's budgets"
+    },
+    {
+      "id": "E2E-20",
+      "description": "After logout, protected pages redirect to login",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-21",
+      "description": "Old password rejected with a generic message",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-22",
+      "description": "Open redirect blocked: ?next=https://evil.example ends on /dashboard",
+      "passed": true,
+      "detail": "http://localhost:3000/dashboard"
+    },
+    {
+      "id": "E2E-23",
+      "description": "Expired session during use: redirected to login with ?next=",
+      "passed": true,
+      "detail": "http://localhost:3000/login?next=%2Faccounts"
+    },
+    {
+      "id": "E2E-24",
+      "description": "No CSP violations on any page during the journey",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-27",
+      "description": "desktop: no CSP violations on any page",
+      "passed": true,
+      "detail": "[]"
+    },
+    {
+      "id": "E2E-25",
+      "description": "Mobile (375px): navbar collapses into a working menu",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-26",
+      "description": "Mobile (375px): no page scrolls sideways",
+      "passed": true,
+      "detail": "[]"
+    },
+    {
+      "id": "E2E-28",
+      "description": "mobile: no CSP violations on any page",
+      "passed": true,
+      "detail": "[]"
+    },
+    {
+      "id": "E2E-35",
+      "description": "Phone width 320px: tables fit their box (amounts and Edit/Delete visible without sideways scrolling)",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "id": "E2E-29",
+      "description": "No JavaScript errors or console errors in any run",
+      "passed": true,
+      "detail": ""
+    }
+  ]
+}

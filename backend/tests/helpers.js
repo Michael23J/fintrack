@@ -6,7 +6,12 @@ const { createApp } = require('../src/app');
 // Functional tests create many users from one IP, so rate limits are raised here.
 // Rate limiting itself is tested with low limits in tests/security/.
 const NO_PRACTICAL_LIMIT = { windowMs: 60_000, limit: 100_000 };
-const app = createApp({ rateLimits: { api: NO_PRACTICAL_LIMIT, login: NO_PRACTICAL_LIMIT, register: NO_PRACTICAL_LIMIT } });
+// The counters live in the test database (ADR-012), so this app uses its own key prefix
+// and never shares counters with the low-limit apps in tests/security/.
+const app = createApp({
+  rateLimits: { api: NO_PRACTICAL_LIMIT, login: NO_PRACTICAL_LIMIT, register: NO_PRACTICAL_LIMIT },
+  rateLimitKeyPrefix: 'test-helpers',
+});
 const PASSWORD = 'Secret123';
 let counter = 0;
 

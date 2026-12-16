@@ -1,7 +1,7 @@
 """
 FinTrack end-to-end browser check (Phase 5).
 
-Drives a real Chromium browser through complete user journeys against a running
+Drives a real browser (Chromium by default; --browser firefox or webkit) through complete user journeys against a running
 FinTrack server and records PASS/FAIL for each step. It also watches for:
   * Content-Security-Policy violations (securitypolicyviolation events)
   * JavaScript errors and console errors
@@ -10,6 +10,7 @@ FinTrack server and records PASS/FAIL for each step. It also watches for:
 Usage (server must be running, DB migrated and seeded):
     pip install playwright && playwright install chromium
     python tests/e2e/browser_journey.py --base http://localhost:3000 --out ../docs/testing/screenshots
+    python tests/e2e/browser_journey.py --browser moz-firefox --out <folder>   (the installed Firefox)
 
 Exit code 0 only if every check passed.
 """
@@ -26,6 +27,9 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--base", default="http://localhost:3000")
 parser.add_argument("--out", default="screenshots")
 parser.add_argument("--chrome", default=None, help="path to a Chrome/Chromium executable (optional)")
+parser.add_argument("--browser", choices=["chromium", "firefox", "moz-firefox", "webkit"], default="chromium",
+                    help="Playwright browser; moz-firefox = the installed Firefox over WebDriver BiDi; "
+                         "--chrome applies to chromium only")
 args = parser.parse_args()
 BASE = args.base.rstrip("/")
 OUT = Path(args.out)
@@ -39,11 +43,24 @@ def check(test_id, description, condition, detail=""):
     results.append((test_id, description, bool(condition), detail))
     print(f"{'PASS' if condition else 'FAIL'}  {test_id}  {description}  {detail}")
 
-# Records CSP violations inside the page so we can read them back.
+# Records CSP violations inside the page (standard securitypolicyviolation event, every browser),
+# so we can read them back.
 CSP_WATCHER = """
 window.__csp = [];
 document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
 """
+
+# Firefox reports a CSP block as a page error ("The page's settings blocked ..."). It is a CSP report,
+# not a JavaScript error, and the securitypolicyviolation watcher above records the same event,
+# so these messages are checked there (E2E-27/28) instead of in E2E-29.
+FIREFOX_CSP_MESSAGE = "settings blocked"
+
+def browser_network_log(message):
+    """WebKit logs "Fetch API cannot load <url> due to access control checks." for every request it
+    cancels because the page is being left, and Playwright reports that browser message as a page
+    error. It is not an exception in FinTrack's code: api.js catches the rejected request (D-09).
+    Same-origin pages have no cross-origin requests, so the message can only mean a cancelled one."""
+    return "Fetch API cannot load" in message and "due to access control checks" in message
 
 def watch(page, label):
     page.add_init_script(CSP_WATCHER)
@@ -52,13 +69,29 @@ def watch(page, label):
     page.on("console", lambda m: csp_log.append(f"[{label}] {m.text}") if "Content Security Policy" in m.text else None)
     page.on("console", lambda m: problems.append(f"[{label}] console.{m.type}: {m.text}")
             if m.type == "error" and not m.text.startswith("Failed to load resource: the server responded with a status of 4") else None)
-    page.on("pageerror", lambda e: problems.append(f"[{label}] pageerror: {e}"))
+    page.on("pageerror", lambda e: problems.append(f"[{label}] pageerror: {e}")
+            if FIREFOX_CSP_MESSAGE not in str(e) and not browser_network_log(f"{e.name}: {e.message}") else None)
 
 def csp_violations(page):
     try:
         return page.evaluate("window.__csp || []")
     except Exception:
         return []
+
+def screenshot(page, path, **options):
+    """page.screenshot() without the CSP reports the screenshot itself causes.
+
+    To take a screenshot Playwright adds its own inline <style> to the page. Chrome lets the test
+    tool bypass the CSP; Firefox and WebKit block that style and report it like a page violation
+    (checked: on a loaded page there are no reports until the screenshot is taken). Reports raised
+    while the screenshot is taken therefore come from the tool and are removed; the page is already
+    loaded and idle at that moment, so a report of its own would have been raised before."""
+    seen = (len(csp_violations(page)), len(csp_log), len(problems))
+    page.screenshot(path=path, **options)
+    page.wait_for_timeout(250)  # the browser delivers its reports asynchronously
+    page.evaluate("n => { if (window.__csp) window.__csp.length = n; }", seen[0])
+    del csp_log[seen[1]:]
+    problems[seen[2]:] = [p for p in problems[seen[2]:] if "Content Security Policy" not in p]
 
 def text(page, selector):
     """inner_text with non-breaking spaces (from Intl.NumberFormat) turned into normal spaces."""
@@ -74,10 +107,17 @@ NEW_PASSWORD = "Journey456"
 XSS_DESCRIPTION = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>'
 
 with sync_playwright() as p:
-    launch = {"args": ["--no-sandbox"]}
-    if args.chrome:
-        launch["executable_path"] = args.chrome
-    browser = p.chromium.launch(**launch)
+    launch = {}
+    if args.browser == "chromium":
+        launch["args"] = ["--no-sandbox"]
+        if args.chrome:
+            launch["executable_path"] = args.chrome
+    if args.browser == "moz-firefox":
+        browser = p.firefox.launch(channel="moz-firefox")
+    else:
+        browser = getattr(p, args.browser).launch(**launch)
+    ENGINE = f"{args.browser} {browser.version}"
+    print(f"Browser: {ENGINE}")
 
     # ------------------------------------------------------------------ journey 1: new user
     ctx = browser.new_context(viewport={"width": 1280, "height": 900})
@@ -189,12 +229,27 @@ with sync_playwright() as p:
     page.wait_for_selector("tbody tr")
     check("E2E-11", "Filters survive a page reload", page.locator("tbody tr").count() == 1 and page.input_value("#f-type") == "expense")
 
+    # CSV export (FR-17): a real file download that follows the filters on screen (type=expense).
+    with page.expect_download() as download_info:
+        page.click("#export-csv")
+    download = download_info.value
+    csv_path = OUT / "e2e-export.csv"
+    download.save_as(csv_path)
+    csv_lines = csv_path.read_text(encoding="utf-8-sig").strip().splitlines()
+    page.wait_for_selector(".toast:has-text('CSV file downloaded.')")
+    check("E2E-36", "Export CSV downloads a .csv file with only the filtered rows (type=expense)",
+          download.suggested_filename.startswith("fintrack-transactions-") and download.suggested_filename.endswith(".csv")
+          and csv_lines[0] == "Date,Type,Amount,Currency,Account,Category,Description"
+          and len(csv_lines) == 2 and ",expense,45000.00,UZS," in csv_lines[1],
+          f"{download.suggested_filename}: {csv_lines}")
+
     page.click("#reset-filters")
     page.fill("#f-from", "2026-12-01")
     page.fill("#f-to", "2026-01-01")
     page.click("#filters button[type=submit]")
     page.wait_for_selector("#filters [data-form-error]:not(.d-none)")
     check("E2E-12", "Invalid filter range (from > to) shows the API's validation message", True)
+    check("E2E-37", "Export CSV is disabled while the filters are invalid (nothing to export)", page.is_disabled("#export-csv"))
     page.click("#reset-filters")
     page.wait_for_selector("tbody tr >> nth=1")
 
@@ -224,6 +279,20 @@ with sync_playwright() as p:
     check("E2E-16", "Dashboard: total balance in base currency, USD shown separately",
           text(page, "#kpi-balance") == "UZS 5,955,000.00" and "USD 200.00" in text(page, "#kpi-balance-sub"),
           f"{text(page, '#kpi-balance')} / {text(page, '#kpi-balance-sub')}")
+
+    # D-09: leave the dashboard from the menu while its requests are still running. Firefox cancels
+    # those requests with a network error; that must not become "Cannot reach the server" or an
+    # uncaught error (Chrome does not cancel them, so there this check passes either way).
+    errors_before = len(problems)
+    for name in ("transactions", "accounts", "budgets"):
+        page.goto(f"{BASE}/dashboard", wait_until="commit")
+        page.click(f"a.nav-link[href='/{name}']")
+        page.wait_for_url(f"**/{name}")
+    page.wait_for_timeout(800)
+    leave_errors = problems[errors_before:]
+    check("E2E-38", "Leaving a page while it is still loading shows no 'Cannot reach the server' error (D-09)",
+          not leave_errors and page.locator(".toast:has-text('Cannot reach the server')").count() == 0,
+          "\n".join(leave_errors))
 
     # Profile: categories, password, logout/login
     page.goto(f"{BASE}/profile")
@@ -315,7 +384,7 @@ with sync_playwright() as p:
         page = ctx.new_page()
         watch(page, label)
         page.goto(f"{BASE}/login")
-        page.screenshot(path=str(OUT / f"{label}-login.png"), full_page=True)
+        screenshot(page, str(OUT / f"{label}-login.png"), full_page=True)
         page.fill("#email", "demo@fintrack.test")
         page.fill("#password", "DemoPass123")
         page.click("button[type=submit]")
@@ -327,7 +396,7 @@ with sync_playwright() as p:
             page.goto(f"{BASE}/{name}")
             page.wait_for_selector(ready)
             page.wait_for_timeout(600)  # let charts finish their animation
-            page.screenshot(path=str(OUT / f"{label}-{name}.png"), full_page=True)
+            screenshot(page, str(OUT / f"{label}-{name}.png"), full_page=True)
             if not no_overflow(page):
                 overflow_pages.append(name)
             all_csp += csp_violations(page)
@@ -335,7 +404,7 @@ with sync_playwright() as p:
             page.goto(f"{BASE}/dashboard")
             page.click(".navbar-toggler")
             page.wait_for_selector("#main-nav.show")
-            page.screenshot(path=str(OUT / "mobile-menu-open.png"))
+            screenshot(page, str(OUT / "mobile-menu-open.png"))
             check("E2E-25", "Mobile (375px): navbar collapses into a working menu", page.locator("#main-nav.show").count() == 1)
             check("E2E-26", "Mobile (375px): no page scrolls sideways", not overflow_pages, str(overflow_pages))
         all_csp += [c for c in csp_log if c.startswith(f"[{label}]")]
@@ -369,7 +438,7 @@ with sync_playwright() as p:
 
 check("E2E-29", "No JavaScript errors or console errors in any run", not problems, "\n".join(problems))
 
-summary = {"passed": sum(r[2] for r in results), "failed": sum(not r[2] for r in results), "total": len(results),
+summary = {"browser": ENGINE, "passed": sum(r[2] for r in results), "failed": sum(not r[2] for r in results), "total": len(results),
            "results": [{"id": r[0], "description": r[1], "passed": r[2], "detail": r[3]} for r in results]}
 (OUT / "e2e-results.json").write_text(json.dumps(summary, indent=2))
 print(f"\n{summary['passed']} passed, {summary['failed']} failed, of {summary['total']}")

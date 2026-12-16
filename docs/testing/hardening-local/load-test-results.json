@@ -1,0 +1,148 @@
+{
+  "date": "2026-12-16T06:21:16.885Z",
+  "tool": "autocannon 9.0.0",
+  "machine": {
+    "os": "Windows_NT 10.0.26300",
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13900HX",
+    "logicalCpus": 32,
+    "memoryGB": 16,
+    "node": "v24.14.1",
+    "postgres": "18.3",
+    "note": "Server, PostgreSQL and the load generator run on the same PC over localhost."
+  },
+  "serverMode": "NODE_ENV=development, access log on, rate limits raised (tests/load/load-server.js)",
+  "target": {
+    "description": "At 10 concurrent connections every scenario answers only 2xx, with no errors or timeouts, and p95 latency < 500 ms. At 50 connections: only 2xx, no errors or timeouts.",
+    "p95MsAt10": 500
+  },
+  "rateLimitCost": {
+    "selectOne": {
+      "samples": 1000,
+      "medianMs": 0.13,
+      "p95Ms": 0.43
+    },
+    "rateLimitIncrement": {
+      "samples": 1000,
+      "medianMs": 0.74,
+      "p95Ms": 1.79
+    }
+  },
+  "scenarios": [
+    {
+      "id": "LOAD-01",
+      "name": "GET /api/health (anonymous; one DB query + rate-limit counter)",
+      "connections": 10,
+      "durationSeconds": 15,
+      "requests": 38787,
+      "requestsPerSecond": 2586.14,
+      "latencyMs": {
+        "p50": 3.54,
+        "p95": 5.99,
+        "p99": 8.91,
+        "max": 262.25
+      },
+      "status": {
+        "2xx": 38787,
+        "non2xx": 0,
+        "4xx": 0,
+        "5xx": 0
+      },
+      "errors": 0,
+      "timeouts": 0,
+      "meetsTarget": true
+    },
+    {
+      "id": "LOAD-02",
+      "name": "GET /api/transactions (logged in, page of 20, 200 rows in total)",
+      "connections": 10,
+      "durationSeconds": 15,
+      "requests": 14291,
+      "requestsPerSecond": 952.74,
+      "latencyMs": {
+        "p50": 10.23,
+        "p95": 13.14,
+        "p99": 16.01,
+        "max": 38.85
+      },
+      "status": {
+        "2xx": 14291,
+        "non2xx": 0,
+        "4xx": 0,
+        "5xx": 0
+      },
+      "errors": 0,
+      "timeouts": 0,
+      "meetsTarget": true
+    },
+    {
+      "id": "LOAD-03",
+      "name": "GET /api/dashboard/summary?month=2026-12 (logged in)",
+      "connections": 10,
+      "durationSeconds": 15,
+      "requests": 10268,
+      "requestsPerSecond": 684.54,
+      "latencyMs": {
+        "p50": 14.18,
+        "p95": 18.96,
+        "p99": 22.19,
+        "max": 54.9
+      },
+      "status": {
+        "2xx": 10268,
+        "non2xx": 0,
+        "4xx": 0,
+        "5xx": 0
+      },
+      "errors": 0,
+      "timeouts": 0,
+      "meetsTarget": true
+    },
+    {
+      "id": "LOAD-04",
+      "name": "GET /api/transactions with 50 connections (logged in)",
+      "connections": 50,
+      "durationSeconds": 15,
+      "requests": 13386,
+      "requestsPerSecond": 892.4,
+      "latencyMs": {
+        "p50": 54.32,
+        "p95": 68.17,
+        "p99": 78.31,
+        "max": 91.62
+      },
+      "status": {
+        "2xx": 13386,
+        "non2xx": 0,
+        "4xx": 0,
+        "5xx": 0
+      },
+      "errors": 0,
+      "timeouts": 0,
+      "meetsTarget": true
+    },
+    {
+      "id": "LOAD-05",
+      "name": "POST /api/transactions (logged in, writes a row per request)",
+      "connections": 10,
+      "durationSeconds": 15,
+      "requests": 12015,
+      "requestsPerSecond": 801,
+      "latencyMs": {
+        "p50": 12.2,
+        "p95": 16.09,
+        "p99": 18.37,
+        "max": 56.43
+      },
+      "status": {
+        "2xx": 12015,
+        "non2xx": 0,
+        "4xx": 0,
+        "5xx": 0
+      },
+      "errors": 0,
+      "timeouts": 0,
+      "meetsTarget": true
+    }
+  ],
+  "allMeetTarget": true
+}

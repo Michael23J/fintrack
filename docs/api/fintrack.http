@@ -41,6 +41,9 @@ GET {{base}}/transactions?type=expense&sort=amount&order=desc&limit=5
 ### Search transactions
 GET {{base}}/transactions?search=salary
 
+### Export expenses of November as a CSV file (same filters as the list, all pages)
+GET {{base}}/transactions/export?type=expense&from=2026-11-01&to=2026-11-30
+
 ### Create a transaction (use ids from the lists above)
 POST {{base}}/transactions
 Content-Type: application/json

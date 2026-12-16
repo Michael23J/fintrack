@@ -101,11 +101,33 @@ sent to the login page once (defect D-03 fix). Running `migrate` again later is 
 | Neon Free is permanent, no card; 1 GB storage per project | Our demo data is far below 1 GB. |
 | Neon: the compute **scales to zero after 5 minutes** idle (fixed on Free) and resumes "within a few hundred milliseconds" | While the Render service is awake, its health check keeps the database awake; both sleep when nobody uses the site. |
 | Neon: 100 CU-hours per project per month (≈ 400 h at 0.25 CU); above that the compute is suspended until the next month | Check *Usage* on Neon's dashboard now and then. |
-| Neon Free: restore window up to 6 hours, 1 manual snapshot, no scheduled backups | Not a backup strategy; the migrations + seed can rebuild the demo in minutes (§3). |
+| Neon Free: restore window up to 6 hours, 1 manual snapshot, no scheduled backups | Not a backup strategy on its own: backups are made with `pg_dump` from the author's PC (§5.1, ADR-013). |
 
 A deploy runs build → start → health check, and traffic switches to the new instance only after it passes the
 health check. Whether every push to `main` deploys automatically is shown by the service's *Auto-Deploy* setting and
 the Blueprint's *Auto Sync* setting — confirm both on the live service.
+
+### 5.1 Backups (ADR-013)
+
+Needs PostgreSQL 18 client tools (`pg_dump`, `pg_restore`, `psql`) and Node on the PC. Run from `backend/`;
+the Neon DIRECT connection string (§2) is pasted into a hidden prompt:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\db-backup.ps1 -RestoreCheck
+```
+
+- The backup goes to `%USERPROFILE%\FinTrack-backups\fintrack-YYYYMMDD-HHMMSS.dump` (never into the repository;
+  the newest 14 are kept). `-RestoreCheck` also restores it into a scratch database `fintrack_restore_check` on the
+  PC, compares every table with Neon (row count + MD5 of all rows) and drops the scratch database again.
+- Not backed up: the rows of `session` and `rate_limit_hits` (ADR-013).
+- **Daily backup (optional):** `-SaveUrl` stores the connection string encrypted for the current Windows user (DPAPI);
+  `-Register` then adds a Task Scheduler task that backs up every day at 21:00 while the user is signed in (missed
+  runs start when the PC is next on). Results are appended to `backup-log.txt` in the backup folder. `-Unregister`
+  removes the task.
+- **Restoring for real** (into an empty database whose URL is in `$env:TARGET`): `pg_restore --no-owner --no-acl
+  --file=- <backup>.dump` gives the SQL script; remove its `ALTER TABLE ONLY … SET (pg_attver=…)` lines unless the
+  target is a Neon database (`db-backup.js` does this for the restore check), then run it with
+  `psql --single-transaction -f - $env:TARGET`. Only the restore into a local scratch database has been tested.
 
 ## 6. Honest limitations
 
@@ -117,8 +139,12 @@ the Blueprint's *Auto Sync* setting — confirm both on the live service.
 - **pg-version dependency.** pg 8 treats `sslmode=require` as `verify-full` and prints a one-time
   `SECURITY WARNING` about it in the log. pg 9 will make `require` mean "encrypt only"; CFG-06 fails if that happens,
   and the fix is to change the URL to `sslmode=verify-full` (Neon's own recommendation).
-- **Rate limits are per instance and in memory**: a restart or spin-down resets them.
+- **Rate limiting needs the database** (ADR-012): the counters are in the table `rate_limit_hits`, so they survive
+  restarts and spin-downs, but every API request makes one extra query, and while Neon cannot be reached requests are
+  not rate limited.
 - **Cold starts**: about a minute on Render after 15 minutes idle, plus Neon's resume time.
-- **No real backups** on the free plans — not suitable for real users' money records.
+- **Backups depend on one PC** (§5.1, ADR-013): made with `pg_dump` from the author's PC, kept there only (not
+  off-site, not encrypted separately), daily only if the Task Scheduler task is registered. Restoring into a local
+  scratch database is tested; restoring back into Neon is not.
 - Everything in this guide about how Render and Neon behave must be confirmed on the live site; results go to
   [`docs/testing/phase8-live-test-run.md`](../testing/phase8-live-test-run.md) — only real observations.
