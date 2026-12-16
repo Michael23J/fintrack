@@ -1,6 +1,6 @@
 # FinTrack — Test plan and results (Phase 7)
 
-**Version:** 1.0 · **Date:** 2026-11-25 · **Author:** Michael (with AI assistance — see the report's AI-use acknowledgement)
+**Version:** 1.1 · **Date:** 2026-11-25, re-run 2026-12-16 · **Author:** Michael (with AI assistance — see the report's AI-use acknowledgement)
 
 This is the single test document for the coursework. It says **what** is tested, **how**, **what happened**
 when the tests were run on the development PC, which **defects** were found and fixed, and what is
@@ -13,7 +13,7 @@ axe-core JSON) by `backend/scripts/test-report.js` — no result in this documen
 
 | In scope | Out of scope (and why) |
 |---|---|
-| REST API (29 endpoints), business rules, validation, ownership | Real bank connections / real money — FinTrack is a tracker only |
+| REST API (30 endpoints since the CSV export), business rules, validation, ownership | Real bank connections / real money — FinTrack is a tracker only |
 | PostgreSQL schema: constraints, view, indexes, migrations, transactions | Load and performance testing — no performance claims are made |
 | Security controls: sessions, cookies, CSRF, CORS, headers, rate limits, SQLi, XSS | Penetration testing by a third party |
 | Frontend pages in a real browser: journeys, errors, resilience, accessibility rules | Browsers other than Chrome; automated tests on real phones (only a 375 px viewport) |
@@ -29,6 +29,7 @@ axe-core JSON) by `backend/scripts/test-report.js` — no result in this documen
 | Jest / Supertest | 30.5.2 / 7.3.2 |
 | Python / Playwright | 3.12.10 / 1.65.2 |
 | Browser for E2E | Google Chrome 158.0.8127.37 (installed Chrome, via `--chrome`) |
+| Re-run 2026-12-16 (section 9) | Chrome 159.0.8154.59 (`--chrome`); Firefox 162.0 (installed, over WebDriver BiDi: `--browser moz-firefox`); Playwright WebKit (`--browser webkit`; not Safari); autocannon 9.0.0 for the load test |
 
 Phases 2–6 were first run in a cloud environment on **PostgreSQL 16 / Node 22** (logs in
 `phase2-…` to `phase6-test-run.md`). This run repeats everything on PostgreSQL 18 / Node 24: the 212
@@ -56,20 +57,23 @@ tests that existed before Phase 7 all passed without any change.
 
 ```powershell
 cd backend
-npm test                                   # 249 Jest tests (resets fintrack_test first)
-npm run test:coverage                      # same + coverage table
-npm run dev                                # in a second terminal, then:
-python tests/e2e/browser_journey.py   --base http://localhost:3000 --out ..\docs\testing\phase7-local\screenshots --chrome "C:\Program Files\Google\Chrome\Application\chrome.exe"
-python tests/e2e/accessibility_audit.py --base http://localhost:3000 --out ..\docs\testing\phase7-local --chrome "C:\Program Files\Google\Chrome\Application\chrome.exe"
-python tests/e2e/resilience_check.py  --base http://localhost:3000 --out ..\docs\testing\phase7-local --chrome "C:\Program Files\Google\Chrome\Application\chrome.exe"
-node scripts/mutation-check.js ..\docs\testing\phase7-local\mutation-checks.json
+npm test                                   # all Jest tests (resets fintrack_test first)
+npm start                                  # in a second terminal, then:
+python tests/e2e/browser_journey.py   --base http://localhost:3000 --out ..\docs\testing\hardening-local\screenshots --chrome "C:\Program Files\Google\Chrome\Application\chrome.exe"
+python tests/e2e/accessibility_audit.py --base http://localhost:3000 --out ..\docs\testing\hardening-local --chrome "C:\Program Files\Google\Chrome\Application\chrome.exe"
+python tests/e2e/resilience_check.py  --base http://localhost:3000 --out ..\docs\testing\hardening-local --chrome "C:\Program Files\Google\Chrome\Application\chrome.exe"
+# the same three scripts with --browser moz-firefox (installed Firefox) or --browser webkit, --out ...\firefox or ...\webkit
+node scripts/mutation-check.js ..\docs\testing\hardening-local\mutation-checks.json
+node tests/load/load-test.js --port 3200 --duration 15 --out ..\docs\testing\hardening-local
 node scripts/test-report.js                # rebuilds section 9 of this document
 ```
 
-Run `resilience_check.py` **last** and restart the server afterwards: it uses up the failed-login allowance
-for 15 minutes on purpose. The JSON for section 9 was produced with
-`npm test -- --json --outputFile=..\docs\testing\phase7-local\jest-results.json` and
-`npm run test:coverage -- --coverageReporters=text-summary --coverageReporters=json-summary`.
+Run `resilience_check.py` **last**: it uses up the failed-login allowance for 15 minutes on purpose. Since
+ADR-012 a restart does not reset it — delete the `rl:login:%` rows of `rate_limit_hits` in the **local**
+development database before the next run, or wait. The Jest JSON and coverage for section 9 were produced with
+`npx jest --runInBand --coverage --coverageReporters=text-summary --coverageReporters=json-summary --json
+--outputFile=..\docs\testing\hardening-local\jest-results.json` (`coverage/coverage-summary.json` copied
+next to it).
 
 ## 5. Defects found and fixed in Phase 7
 
@@ -110,6 +114,18 @@ Everything else behaved as expected; D-04…D-08 above were found. Each got a fa
 fix. Two observations were recorded instead of changed (O-7, O-8 in 8.1). Final runs on the fixed code:
 Jest 249/249, browser journey 36/36, resilience 8/8, axe 0 violations, mutation 6/6, Edge check OK.
 
+### 5.4 Additions after Phase 8 (2026-12-16)
+
+CSV export (FR-17), rate-limit counters in PostgreSQL (ADR-012), a load test, a backup + restore check (ADR-013)
+and runs of the browser scripts in Firefox and WebKit were added. Section 9 is the full re-run of all suites on
+the resulting code. Defects found on the way:
+
+| ID | Found by | Symptom | Cause | Fix | Retest |
+|---|---|---|---|---|---|
+| D-09 (low) | Browser journey in Firefox (new check E2E-38) | Clicking to another page while the current one was still loading showed a "Cannot reach the server" message and an uncaught error. In WebKit the dashboard sometimes threw on `user.fullName` instead. | Firefox rejects requests that are still running when a page is left, and WebKit stops reading the response body; `api.js` treated both as a network failure or an empty answer. | `api.js` notes `beforeunload` and lets requests that fail while the page is being left never settle (reset on `pageshow`, `pointerdown`, `keydown`). Real network failures still show the error (RES-01). | E2E-38 passes in all three engines (section 9). The failing Firefox run (37 of 39) was not kept as a file. |
+| D-10 (medium) | First backup check against the live database | The backup was written, but restoring it into local PostgreSQL stopped with `unrecognized parameter "pg_attver"`. | Neon adds a column option that standard PostgreSQL rejects, and `pg_dump` copies it into the backup. | The restore leaves out exactly those statements (outside the data blocks) and reports how many. | BACKUP-07; second live run PASS, 55 statements left out (`hardening-live/backup-restore-check.txt`). |
+| T-04 (test defect) | Re-run of `resilience_check.py` in Chrome and Firefox | RES-05 failed (spinner not seen) although the page does show it. | The check delayed the answer with `time.sleep` inside the request handler, which blocks the script itself for the whole delay; it could only look before the page asked for the data or after the data had arrived. A trace showed the spinner present during the delay. | The answer is now held until the spinner has been checked, then released. | RES-05 passes in all three engines; with the spinner removed from `ui.js` on purpose it fails (checked, file restored). |
+
 ## 6. Coverage gaps (honest list)
 
 Overall coverage is in section 9. Gaps that remain, and why:
@@ -130,14 +146,15 @@ Overall coverage is in section 9. Gaps that remain, and why:
 | Area | Status | Why / what would be needed |
 |---|---|---|
 | Screen readers (NVDA, JAWS, VoiceOver) | ⬜ Not tested | axe checks rules automatically; whether the page *makes sense* when read aloud needs a person (MAN-X1). axe also marks colour contrast as "needs review" on 5 views (section 9). |
-| Firefox, Safari, automated tests on real phones | ⬜ Not tested | Only Chrome 158 on Windows (this PC) and Playwright's Chromium (cloud), plus Edge for one check (MAN-X2). Mobile = a 375 px Chrome viewport; real phones were checked manually by the author only. |
-| Load, performance, concurrency | ⬜ Not tested | No tool or target was defined; FinTrack makes **no** speed or scalability claims. Race conditions between simultaneous requests are not tested. |
+| Firefox, Safari, automated tests on real phones | Firefox and WebKit run 2026-12-16; Safari and real phones not tested | The three browser scripts ran in Chrome 159, the installed Firefox 162 and Playwright's WebKit 27.2 on Windows (section 9). WebKit is the engine behind Safari, but not Safari itself. Mobile = a 375 px viewport; real phones were checked manually by the author only. |
+| Load and performance | Run on this PC only (2026-12-16) | Target set before the run; all five scenarios met it (section 9, `load-test-results.json`). Server, database and load generator shared one PC: nothing is claimed about the live site on Render's free plan. Race conditions between two specific requests are not tested. |
 | Render deployment | Run in Phase 8 | See [`phase8-live-test-run.md`](phase8-live-test-run.md): HTTPS certificate, proxy, HSTS, DB TLS and authenticated requests checked on the live site; the Secure cookie attribute is still to be seen in a browser. |
 | Session expiry after 2 h of inactivity | ⬜ Not tested in real time | E2E-23 deletes the session to simulate expiry; the 2-hour timer itself is configuration (`env.sessionMaxAgeMs`). |
 | "Current month" around midnight | ⬜ Not tested | The pages send the browser's local month (`?month=`); only an API request without `month` falls back to the server's UTC month. Tashkent is UTC+5, so between 00:00 and 05:00 local time on the 1st that default is still the previous month (documented limitation). |
-| Rate limiter across restarts / instances | Known limitation | Counters are in memory: a restart clears them and two instances would not share them. |
+| Rate limiter across restarts / instances | Covered since 2026-12-16 | Counters are in PostgreSQL (ADR-012): SEC-RL04 (two instances share them), SEC-RL05 (a restart continues the count). While the database cannot be reached, requests are not rate limited (SEC-RL08). |
+| Backup and restore | Live check 2026-12-16 | A backup of the live database was restored into a local scratch database and every table compared: PASS (`hardening-live/backup-restore-check.txt`, ADR-013). A restore back into Neon was not tested; no daily schedule is registered. |
 | Startup checks and graceful shutdown | Covered since Phase 8 | Startup checks are automated (Phase 8 test run §1). Shutdown: Ctrl+C on this PC printed `SIGINT received: closing HTTP server and database pool...`; on Render the SIGTERM line appears in the live logs since the start command uses `exec node server.js` (Phase 8 test run, LIVE-21). |
-| Dependency vulnerabilities | Manual only | `npm audit --omit=dev`: 0 vulnerabilities on 2026-11-25; 18 moderate in dev-only packages (Jest chain). No automated scanning. |
+| Dependency vulnerabilities | Manual only | `npm audit --omit=dev`: 0 vulnerabilities on 2026-11-25 and on 2026-12-16. Dev-only packages: 19 on 2026-12-16 (18 moderate, 1 critical in `cross-spawn`), all through the Jest chain. No automated scanning. |
 | Test data | Side effect | Each browser-journey run registers a throw-away user (`e2e.*@test.dev`) in the **development** database; the walkthrough in section 8 added `manual.check.1125@test.dev` and `manual.check.1125b@test.dev`. They are not cleaned up. `resilience_check.py` adds "Slow …" accounts to the demo user (removed by `npm run seed`). |
 
 ## 8. Manual test checklist (walkthrough in a browser)
@@ -223,28 +240,35 @@ first and **failed** on the old code (`jest-before-fix-o1-o2.json`: 9 failures),
 ## 9. Results (generated)
 
 <!-- BEGIN GENERATED RESULTS -->
-_Generated by `backend/scripts/test-report.js` from the files in `docs/testing/phase7-local/`. Do not edit by hand._
+_Generated by `backend/scripts/test-report.js` from the files in `docs/testing/hardening-local/`. Do not edit by hand._
 
 ### Run summary (this PC)
 
 | Suite | Tool | Result | Evidence file |
 | --- | --- | --- | --- |
-| Automated API, database, unit and security tests (`npm test`) | Jest, started 2026-11-27 17:57 UTC | **249/249 passed** (16 suites passed, 0 failed, 0 not run) | `jest-results.json` |
-| Code coverage (`npm run test:coverage`) | Jest + Istanbul | statements 97.02% · branches 80.42% · functions 98.48% · lines 98.21% | `coverage-summary.json` |
-| End-to-end browser journey | Playwright + Chrome | **36/36 passed** | `screenshots/e2e-results.json` + 13 screenshots |
-| Resilience (offline, 500, slow API, rate limit) | Playwright + Chrome | **8/8 passed** | `resilience-results.json` |
-| Accessibility (axe-core, WCAG 2.0/2.1 A + AA) | Playwright + Chrome | **0 violations** on 9 views | `accessibility-results.json` |
-| Mutation check | `backend/scripts/mutation-check.js` | **6/6 mutants killed** (first run: 4/5 — see Defects T-02) | `mutation-checks.json`, `mutation-checks-run1.json` |
+| Automated API, database, unit and security tests (`npm test`) | Jest, started 2026-12-16 06:46 UTC | **282/282 passed** (22 suites passed, 0 failed, 0 not run) | `jest-results.json` |
+| Code coverage (`npm run test:coverage`) | Jest + Istanbul | statements 96.85% · branches 80.19% · functions 96.92% · lines 97.91% | `coverage-summary.json` |
+| End-to-end browser journey | Playwright + chromium 159.0.8154.59 | **39/39 passed** | `screenshots/e2e-results.json` + 13 screenshots |
+| Resilience (offline, 500, slow API, rate limit) | Playwright + chromium 159.0.8154.59 | **8/8 passed** | `resilience-results.json` |
+| Accessibility (axe-core, WCAG 2.0/2.1 A + AA) | Playwright + chromium 159.0.8154.59 | **0 violations** on 9 views | `accessibility-results.json` |
+| End-to-end browser journey (same script) | Playwright + moz-firefox 162.0 | **39/39 passed** | `firefox/screenshots/e2e-results.json` |
+| Resilience (same script) | Playwright + moz-firefox 162.0 | **8/8 passed** | `firefox/resilience-results.json` |
+| Accessibility (same script) | Playwright + moz-firefox 162.0 | **0 violations** on 9 views | `firefox/accessibility-results.json` |
+| End-to-end browser journey (same script) | Playwright + webkit 27.2 | **39/39 passed** | `webkit/screenshots/e2e-results.json` |
+| Resilience (same script) | Playwright + webkit 27.2 | **8/8 passed** | `webkit/resilience-results.json` |
+| Accessibility (same script) | Playwright + webkit 27.2 | **0 violations** on 9 views | `webkit/accessibility-results.json` |
+| Load test (LOAD-01…05, target set before the run) | autocannon 9.0.0, 2026-12-16 06:21 UTC | **5/5 scenarios met the target**; worst p95 at 10 connections 18.96 ms | `load-test-results.json` |
+| Mutation check | `backend/scripts/mutation-check.js` | **17/17 mutants killed** (first run: 4/5 — see Defects T-02) | `mutation-checks.json`, `mutation-checks-run1.json` |
 
 ### Results by category
 
 | Category | Checks | PASS | FAIL | NOT RUN |
 | --- | ---: | ---: | ---: | ---: |
-| Functional | 50 | 50 | 0 | 0 |
-| Validation | 98 | 98 | 0 | 0 |
-| Security | 70 | 70 | 0 | 0 |
-| Integration | 75 | 75 | 0 | 0 |
-| **Total** | 293 | 293 | 0 | 0 |
+| Functional | 70 | 70 | 0 | 0 |
+| Validation | 101 | 101 | 0 | 0 |
+| Security | 79 | 79 | 0 | 0 |
+| Integration | 79 | 79 | 0 | 0 |
+| **Total** | 329 | 329 | 0 | 0 |
 
 ### Requirements traceability (RTM → tests)
 
@@ -268,7 +292,7 @@ Status is computed from the results above: ✅ every listed check passed on this
 | FR-14 | Profile and settings | USR-01, USR-02, USR-03, USR-04, USR-05, USR-06, E2E-17, E2E-19 | ✅ PASS (8) |  |
 | FR-15 | Default categories for each new user | AUTH-03 | ✅ PASS (1) |  |
 | FR-16 | Transfers between own accounts |  | ➖ No automated test | Out of scope (Could) — not implemented, so not tested. |
-| FR-17 | CSV export |  | ➖ No automated test | Not implemented (Could) — not tested. |
+| FR-17 | CSV export | CSV-01, CSV-02, CSV-03, CSV-04, CSV-05, CSV-06, CSV-07, CSV-08, UNIT-25, UNIT-26, UNIT-27, UNIT-28, E2E-36, E2E-37 | ✅ PASS (14) | Added after Phase 8. Mutations M-12 (CSV injection), M-13 (10,000-row cap). |
 | DB-01 | Normalised schema | DB-S01, DB-S02, DB-S03, DB-S04, DB-S05, DB-S06, DB-S07, DB-S08, DB-S09, DB-S10, DB-S11, DB-S12, DB-S13, DB-S14, DB-S15, DB-S16, DB-S17, DB-S18, DB-S19, DB-S20, DB-S21, DB-S22, DB-S23, DB-S24 | ✅ PASS (24) | Constraint behaviour is tested; normalisation itself is argued in 06-database-design.md. |
 | DB-02 | PK / FK / NOT NULL / UNIQUE / CHECK constraints | DB-S01, DB-S02, DB-S03, DB-S04, DB-S05, DB-S06, DB-S07, DB-S08, DB-S09, DB-S10, DB-S11, DB-S12, DB-S15, DB-S16, DB-S17, DB-S18, DB-S23 | ✅ PASS (17) |  |
 | DB-03 | Money as NUMERIC(14,2), never float | DB-S13, UNIT-10, UNIT-11, ACC-02 | ✅ PASS (19) |  |
@@ -299,7 +323,7 @@ Status is computed from the results above: ✅ every listed check passed on this
 | SEC-08 | CSRF mitigation | SEC-X01, SEC-X02, SEC-X03, SEC-X04 | ✅ PASS (6) |  |
 | SEC-09 | Helmet security headers | SEC-H01, SEC-H02, SEC-H03, SEC-H04, SEC-P03, PAGE-03 | ✅ PASS (10) |  |
 | SEC-10 | CORS configuration | SEC-C01, SEC-C02 | ✅ PASS (2) |  |
-| SEC-11 | Rate limiting | SEC-RL01, SEC-RL02, SEC-RL03, RES-07, RES-08 | ✅ PASS (5) |  |
+| SEC-11 | Rate limiting | SEC-RL01, SEC-RL02, SEC-RL03, SEC-RL04, SEC-RL05, SEC-RL06, SEC-RL07, SEC-RL08, RES-07, RES-08 | ✅ PASS (10) | Counters in PostgreSQL since ADR-012 (SEC-RL04–08); mutations M-14…M-17. |
 | SEC-12 | Request body size limit | AUTH-09 | ✅ PASS (1) |  |
 | SEC-13 | Secrets only in environment variables |  | ➖ No automated test | Checked by hand, not unit-testable: `.env` is git-ignored (`git check-ignore`) and the files to be committed were scanned for the real secret values (0 hits). |
 | SEC-14 | Safe error messages | SEC-E01, MISC-03 | ✅ PASS (2) |  |
@@ -310,7 +334,7 @@ Status is computed from the results above: ✅ every listed check passed on this
 | UI-02 | Bootstrap 5 + vanilla JS + Fetch API | PAGE-05, PAGE-06 | ✅ PASS (8) |  |
 | UI-03 | Responsive navigation and layout | E2E-25, E2E-26, E2E-35 | ✅ PASS (3) | E2E-35: tables fit at 320 px (D-08). |
 | UI-04 | Accessible forms | axe audit (9 views) | ✅ PASS (9) | Automated axe rules only; screen reader and keyboard-only use are in the manual checklist. |
-| UI-05 | Loading, empty and error states | E2E-04, E2E-34, PAGE-08, RES-01, RES-02, RES-03, RES-04, RES-05, RES-06 | ✅ PASS (9) | PAGE-08: own 404 page (D-07); E2E-34: no-accounts state (D-06). |
+| UI-05 | Loading, empty and error states | E2E-04, E2E-34, E2E-38, PAGE-08, RES-01, RES-02, RES-03, RES-04, RES-05, RES-06 | ✅ PASS (10) | PAGE-08: own 404 page (D-07); E2E-34: no-accounts state (D-06); E2E-38: no false "Cannot reach the server" when a page is left (D-09, found in Firefox). |
 | UI-06 | Confirmation before destructive actions | E2E-30, E2E-31 | ✅ PASS (2) | Added in Phase 7. |
 | UI-07 | Toasts after actions | E2E-03, E2E-17, E2E-19 | ✅ PASS (3) |  |
 | UI-08 | Chart.js visualisations | E2E-15, DASH-01, DASH-02 | ✅ PASS (3) | The browser check only proves the charts render; their numbers are checked through the API (DASH-01/02). |
@@ -325,27 +349,29 @@ Status is computed from the results above: ✅ every listed check passed on this
 | NET-08 | Hosting, reverse proxy, TLS termination | SEC-P01, SEC-P02 | ✅ PASS (2) | Proxy simulated locally; trust proxy proven on the live site (LIVE-10) — docs/testing/phase8-live-test-run.md. |
 | WS-01 | Start command, Node version pinned |  | ➖ No automated test | Live deploy log: Node 24.22.3 from engines, migrations then server (LIVE-01) — docs/testing/phase8-live-test-run.md. |
 | WS-02 | Port binding via process.env.PORT |  | ➖ No automated test | Observed on this PC ("listening on port 3000") and on Render ("listening on port 10000", LIVE-01). |
-| WS-03 | Startup checks (DB reachable, env vars) |  | ➖ No automated test | Not automated in the Phase 7 run above; automated since Phase 8 (startup tests, mutations M-10/M-11) — docs/testing/phase8-live-test-run.md §1. |
+| WS-03 | Startup checks (DB reachable, env vars) | MISC-05, MISC-06 | ✅ PASS (2) | Mutations M-10/M-11. |
 | WS-04 | Graceful shutdown |  | ➖ No automated test | Observed on this PC: Ctrl+C printed "SIGINT received: closing HTTP server and database pool...". Windows cannot send SIGTERM to Node for an automated test. On Render the SIGTERM line appears in the live logs since Phase 8 (LIVE-21, docs/testing/phase8-live-test-run.md). |
 | WS-05 | Production logging without secrets | LOG-01, LOG-02, LOG-03, LOG-04, SEC-P04 | ✅ PASS (5) | Found defect D-01. Mutations M-04, M-05. |
 | WS-06 | Health check endpoint | MISC-01, MISC-03, MISC-04 | ✅ PASS (3) | Mutation M-03. |
 | WS-07 | Managed vs self-managed hosting comparison |  | ➖ No automated test | Document or report item — not testable by an automated test. |
-| TST-01 | Functional tests | all 50 functional checks | ✅ PASS (50) |  |
-| TST-02 | Validation tests | all 98 validation checks | ✅ PASS (98) |  |
-| TST-03 | Security tests | all 70 security checks | ✅ PASS (70) |  |
-| TST-04 | Integration tests | all 75 integration checks | ✅ PASS (75) |  |
+| TST-01 | Functional tests | all 70 functional checks | ✅ PASS (70) |  |
+| TST-02 | Validation tests | all 101 validation checks | ✅ PASS (101) |  |
+| TST-03 | Security tests | all 79 security checks | ✅ PASS (79) |  |
+| TST-04 | Integration tests | all 79 integration checks | ✅ PASS (79) |  |
 | TST-05 | Test log: expected vs actual, defects, retests |  | ➖ No automated test | This document. |
 | DEP-01 | App + static frontend hosted |  | ➖ No automated test | Live: LIVE-01, 02, 07, 11, 12 — docs/testing/phase8-live-test-run.md. |
 | DEP-02 | PostgreSQL hosted |  | ➖ No automated test | Neon (ADR-011): LIVE-13…16 — docs/testing/phase8-live-test-run.md. |
 | DEP-03 | Production env vars, migrations, HTTPS, CORS, logging |  | ➖ No automated test | Live: LIVE-01, 03–05, 09, 10, 15 — docs/testing/phase8-live-test-run.md. |
 | DEP-04 | Live URL tested with real journeys |  | ➖ No automated test | Owner registered, logged in and used the live site (LIVE-16, LIVE-19); scripted browser journey on the live URL NOT RUN yet. |
+| DEP-05 | Backup restored at least once | BACKUP-01, BACKUP-02, BACKUP-03, BACKUP-04, BACKUP-05, BACKUP-06, BACKUP-07 | ✅ PASS (7) | Live backup restored into a local scratch database, every table identical: docs/testing/hardening-live/backup-restore-check.txt. |
+| TST-06 | Load test with a target set before the run |  | ➖ No automated test | Not a pass/fail test: LOAD-01…05 in load-test-results.json (summary above). |
 | DOC-01 | Project documentation set |  | ➖ No automated test | Document or report item — not testable by an automated test. |
 | REP-01 | Report |  | ➖ No automated test | Document or report item — not testable by an automated test. |
 | REP-02 | Critical evaluation |  | ➖ No automated test | Document or report item — not testable by an automated test. |
 | REP-03 | Real references only |  | ➖ No automated test | Document or report item — not testable by an automated test. |
 | REP-04 | AI-use acknowledgement |  | ➖ No automated test | Document or report item — not testable by an automated test. |
 
-Requirements without an automated test: 25 of 92 (FR-16, FR-17, DB-11, API-08, SEC-13, NET-01, NET-02, NET-03, NET-04, NET-05, WS-01, WS-02, WS-03, WS-04, WS-07, TST-05, DEP-01, DEP-02, DEP-03, DEP-04, DOC-01, REP-01, REP-02, REP-03, REP-04). Each has a note saying why and how it is covered instead.
+Requirements without an automated test: 24 of 94 (FR-16, DB-11, API-08, SEC-13, NET-01, NET-02, NET-03, NET-04, NET-05, WS-01, WS-02, WS-04, WS-07, TST-05, DEP-01, DEP-02, DEP-03, DEP-04, TST-06, DOC-01, REP-01, REP-02, REP-03, REP-04). Each has a note saying why and how it is covered instead.
 
 ### Mutation check details
 
@@ -357,6 +383,17 @@ Requirements without an automated test: 25 of 92 (FR-16, FR-17, DB-11, API-08, S
 | M-04 | WS-05 no request bodies (passwords) in the access log | `method: req.method, -> method: req.method, body: req.body,` in `src/middleware/requestLogger.js` | tests/unit/requestLogger.test.js (-t "LOG-04") | ✅ KILLED (test failed as it should) — failed: LOG-04 only time/method/path/status/ms are logged: no body, cookie or header values; static files skipped |
 | M-05 | D-01 regression: full request path in the access log | `path, -> path: req.path,` in `src/middleware/requestLogger.js` | tests/unit/requestLogger.test.js (-t "LOG-01") | ✅ KILLED (test failed as it should) — failed: LOG-01 a request answered inside nested routers is logged with its FULL path |
 | M-06 | D-03 regression: stale session is destroyed (no redirect loop) | `if (err.code === 'UNAUTHENTICATED') { -> if (false) {` in `src/controllers/authController.js` | tests/integration/auth.test.js (-t "AUTH-17") | ✅ KILLED (test failed as it should) — failed: AUTH-17 session of a user that no longer exists: 401 AND the session is destroyed, so /login is shown (no redirect loop) |
+| M-07 | Phase 8: no secret written into render.yaml | `generateValue: true -> value: my-hard-coded-session-secret` in `../render.yaml` | tests/unit/deploy-config.test.js (-t "CFG-01") | ✅ KILLED (test failed as it should) — failed: CFG-01 no secret values in render.yaml: SESSION_SECRET is generated, DATABASE_URL is set in the dashboard (sync: false) |
+| M-08 | Phase 8 (ADR-011): the database certificate is verified, not "encrypt only" | `return { rejectUnauthorized: true }; -> return { rejectUnauthorized: false };` in `src/config/database.js` | tests/unit/deploy-config.test.js (-t "CFG-06") | ✅ KILLED (test failed as it should) — failed: CFG-06 TLS to the database verifies the server certificate (our setting, and Neon's sslmode=require URL) |
+| M-09 | Phase 8 (ADR-011): migrations refuse a pooled address (session advisory lock) | `if (host.includes('-pooler.')) { -> if (false) {` in `scripts/migrate.js` | tests/unit/deploy-config.test.js (-t "CFG-07") | ✅ KILLED (test failed as it should) — failed: CFG-07 migrations refuse Neon's pooled address (the migration lock needs one direct connection) |
+| M-10 | WS-03: the server stops when the database is unreachable | `console.error('Cannot connect to PostgreSQL:', err.message); process.exit(1); -> console.error('Cannot connect to PostgreSQL:', err.message);` in `server.js` | tests/unit/startup.test.js (-t "MISC-06") | ✅ KILLED (test failed as it should) — failed: MISC-06 an unreachable database makes server.js exit with code 1 before it listens on a port |
+| M-11 | WS-03: a missing required environment variable stops the app | `if (!value) { -> if (false) {` in `src/config/env.js` | tests/unit/startup.test.js (-t "MISC-05") | ✅ KILLED (test failed as it should) — failed: MISC-05 a missing required variable, or a short SESSION_SECRET in production, stops the app at startup |
+| M-12 | FR-17: exported text cannot run as a spreadsheet formula (CSV injection) | `if (formula) text = `'${text}`; ->` in `src/utils/csv.js` | tests/integration/transactions-export.test.js (-t "CSV-07") | ✅ KILLED (test failed as it should) — failed: CSV-07 text that a spreadsheet would run as a formula is written as plain text (CSV injection) |
+| M-13 | FR-17: one export is capped at 10,000 rows (no unbounded file in memory) | `if (items.length > MAX_EXPORT_ROWS) { -> if (false) {` in `src/services/transactionService.js` | tests/integration/transactions-export.test.js (-t "CSV-08") | ✅ KILLED (test failed as it should) — failed: CSV-08 more than 10,000 matching rows -> 400 EXPORT_TOO_LARGE; narrower filters work |
+| M-14 | ADR-012: rate-limit counters are shared by all instances (not kept in memory) | `store: new PostgresRateLimitStore({ prefix: `${keyPrefix}:${name}:`, db }), ->` in `src/middleware/rateLimiters.js` | tests/security/rate-limit-store.test.js (-t "SEC-RL04") | ✅ KILLED (test failed as it should) — failed: SEC-RL04 two instances of the app share one counter (like two servers behind Render) |
+| M-15 | ADR-012: a counter starts again at 1 when its window has ended | `hits = CASE WHEN rate_limit_hits.reset_at <= now() THEN 1 ELSE rate_limit_hits.hits + 1 END, -> hits = rate_limit_hits.hits + 1,` in `src/repositories/rateLimitRepository.js` | tests/security/rate-limit-store.test.js (-t "SEC-RL06") | ✅ KILLED (test failed as it should) — failed: SEC-RL06 when the window has ended, counting starts again from 1 |
+| M-16 | ADR-012: expired counters (with IP addresses) are deleted | `await rateLimitRepository.deleteExpired(this.db); ->` in `src/middleware/rateLimitStore.js` | tests/security/rate-limit-store.test.js (-t "SEC-RL07") | ✅ KILLED (test failed as it should) — failed: SEC-RL07 rows whose window has ended are deleted (IP addresses are not kept) |
+| M-17 | ADR-012: a database error in the limiter does not block requests | `passOnStoreError: true, -> passOnStoreError: false,` in `src/middleware/rateLimiters.js` | tests/security/rate-limit-store.test.js (-t "SEC-RL08") | ✅ KILLED (test failed as it should) — failed: SEC-RL08 if the database cannot be reached, requests still pass and the error is logged |
 
 ### Accessibility audit details
 
@@ -372,52 +409,72 @@ Requirements without an automated test: 25 of 92 (FR-16, FR-17, DB-11, API-08, S
 | transaction form + errors | 29 | 0 | color-contrast |
 | delete confirmation | 27 | 0 | — |
 
-### Functional tests (50)
+### Functional tests (70)
 
 | ID | What is tested | Expected result | Actual result | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| DB-S13 | transactions | amounts are stored exactly (0.10 + 0.20 = 0.30) | As expected: 1 assertion(s) held (114 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S14 | balances (account_balances view) | balance = opening + income - expense; empty account shows opening balance | As expected: 1 assertion(s) held (12 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| TX-01 | create / read / update / delete | create: type comes from the category; response includes names and currency | As expected: 2 assertion(s) held (236 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-02 | create / read / update / delete | update category from expense to income also updates the type | As expected: 2 assertion(s) held (89 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-03 | create / read / update / delete | delete -> 204, then 404 | As expected: 3 assertion(s) held (93 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-04 | create / read / update / delete | cannot add to an archived account | As expected: 2 assertion(s) held (80 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-07 | list: filter, search, sort, paginate | default: newest first, 20 per page, meta totals | As expected: 3 assertion(s) held (108 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-08 | list: filter, search, sort, paginate | pagination: page 2 of size 4 | As expected: 2 assertion(s) held (22 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-09 | list: filter, search, sort, paginate | filters combine: type + account + date range | As expected: 1 assertion(s) held (9 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-10 | list: filter, search, sort, paginate | amount range and category filter | As expected: 1 assertion(s) held (9 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-11 | list: filter, search, sort, paginate | search is case-insensitive; % and _ are matched literally | As expected: 3 assertion(s) held (24 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-12 | list: filter, search, sort, paginate | sort by amount ascending | As expected: 1 assertion(s) held (9 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-14 | list: filter, search, sort, paginate | page beyond the end -> empty list, correct total | As expected: 2 assertion(s) held (9 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| BUD-01 | budgets | spent counts only same category, month and currency; remaining and % exact | As expected: 2 assertion(s) held (292 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
-| BUD-02 | budgets | status: ok below 80 %, exceeded at 100 %+, negative remaining shown | As expected: 2 assertion(s) held (91 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
-| BUD-05 | budgets | list by month, update limit, delete | As expected: 6 assertion(s) held (126 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
-| DASH-01 | dashboard | summary: balances per currency, month totals, top categories, budget counts | As expected: 7 assertion(s) held (265 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
-| DASH-02 | dashboard | analytics: one row per month including empty months | As expected: 4 assertion(s) held (92 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
-| ACC-01 | accounts | create -> 201 with Location header; balance equals opening balance | As expected: 3 assertion(s) held (167 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-02 | accounts | balance = opening + income - expense, exactly | As expected: 1 assertion(s) held (78 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-05 | accounts | archive hides the account from the default list; includeArchived shows it | As expected: 4 assertion(s) held (92 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-06 | accounts | cannot change currency once transactions exist -> 409 CURRENCY_LOCKED | As expected: 2 assertion(s) held (57 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-07 | accounts | delete: empty account -> 204; account with transactions -> 409 | As expected: 4 assertion(s) held (78 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| CAT-01 | categories | create, filter by type, rename | As expected: 4 assertion(s) held (46 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| CAT-03 | categories | delete unused -> 204; delete used -> 409 CATEGORY_IN_USE | As expected: 3 assertion(s) held (191 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| AUTH-01 | POST /api/auth/register | creates user, logs them in, returns no password data | As expected: 6 assertion(s) held (245 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-02 | POST /api/auth/register | stores a bcrypt hash, never the plain password | As expected: 2 assertion(s) held (13 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-03 | POST /api/auth/register | creates the default categories for the new user | As expected: 2 assertion(s) held (33 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-10 | POST /api/auth/login | correct credentials -> 200 and a working session | As expected: 2 assertion(s) held (33 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| USR-01 | profile | update name and base currency | As expected: 2 assertion(s) held (137 ms) | ✅ PASS | `tests/integration/users.test.js` |
-| USR-04 | password change | success: old password stops working, new one works, OTHER sessions are logged out | As expected: 6 assertion(s) held (85 ms) | ✅ PASS | `tests/integration/users.test.js` |
-| USR-06 | profile deletion | deletes all user data and all of their sessions | As expected: 4 assertion(s) held (80 ms) | ✅ PASS | `tests/integration/users.test.js` |
+| CSV-02 | CSV export | answers with a CSV attachment that browsers and caches do not keep | As expected: 7 assertion(s) held (153 ms) | ✅ PASS | `tests/integration/transactions-export.test.js` |
+| CSV-03 | CSV export | contains every matching transaction, not only the first page of the list | As expected: 6 assertion(s) held (537 ms) | ✅ PASS | `tests/integration/transactions-export.test.js` |
+| CSV-04 | CSV export | uses the same filters and sort order as the list | As expected: 4 assertion(s) held (112 ms) | ✅ PASS | `tests/integration/transactions-export.test.js` |
+| AUTH-01 | POST /api/auth/register | creates user, logs them in, returns no password data | As expected: 6 assertion(s) held (201 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-02 | POST /api/auth/register | stores a bcrypt hash, never the plain password | As expected: 2 assertion(s) held (17 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-03 | POST /api/auth/register | creates the default categories for the new user | As expected: 2 assertion(s) held (35 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-10 | POST /api/auth/login | correct credentials -> 200 and a working session | As expected: 2 assertion(s) held (37 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| CFG-01 | render.yaml and package.json | no secret values in render.yaml: SESSION_SECRET is generated, DATABASE_URL is set in the dashboard (sync: false) | As expected: 4 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/deploy-config.test.js` |
+| CFG-02 | render.yaml and package.json | Node.js is pinned to one major version with an upper bound (Render picks the version from engines) | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/deploy-config.test.js` |
+| CFG-03 | render.yaml and package.json | production settings: NODE_ENV=production, TLS to the database, health check on /api/health | As expected: 3 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/deploy-config.test.js` |
+| CFG-04 | render.yaml and package.json | migrations run before the server starts, Node replaces the shell (so it receives SIGTERM); build installs production dependencies only | As expected: 4 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/deploy-config.test.js` |
+| CFG-05 | render.yaml and package.json | one free web service in Frankfurt and no Render database (free Render Postgres expires after 30 days — ADR-011) | As expected: 3 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/deploy-config.test.js` |
+| CFG-06 | connection to the hosted database | TLS to the database verifies the server certificate (our setting, and Neon's sslmode=require URL) | As expected: 4 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/deploy-config.test.js` |
+| CFG-07 | connection to the hosted database | migrations refuse Neon's pooled address (the migration lock needs one direct connection) | As expected: 1 assertion(s) held (7 ms) | ✅ PASS | `tests/unit/deploy-config.test.js` |
+| BACKUP-01 | db-backup script | a Neon address becomes PG* variables: direct host, verify-full, decoded password | As expected: 1 assertion(s) held (2 ms) | ✅ PASS | `tests/unit/db-backup.test.js` |
+| BACKUP-02 | db-backup script | a local address has no TLS settings; other schemes and broken strings are refused | As expected: 4 assertion(s) held (8 ms) | ✅ PASS | `tests/unit/db-backup.test.js` |
+| BACKUP-03 | db-backup script | backups are refused inside the repository (they contain personal data) | As expected: 3 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/db-backup.test.js` |
+| BACKUP-04 | db-backup script | a restore passes only when every backed-up table has the same rows and fingerprint | As expected: 6 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/db-backup.test.js` |
+| BACKUP-05 | db-backup script | psql output is parsed, and a change between two fingerprints is noticed | As expected: 5 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/db-backup.test.js` |
+| BACKUP-07 | db-backup script | Neon-only column options are removed from the restore script, stored data never | As expected: 5 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/db-backup.test.js` |
+| BACKUP-06 | db-backup script | only the oldest backup files are removed, other files are left alone | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/unit/db-backup.test.js` |
+| DB-S13 | transactions | amounts are stored exactly (0.10 + 0.20 = 0.30) | As expected: 1 assertion(s) held (137 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S14 | balances (account_balances view) | balance = opening + income - expense; empty account shows opening balance | As expected: 1 assertion(s) held (13 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| TX-01 | create / read / update / delete | create: type comes from the category; response includes names and currency | As expected: 2 assertion(s) held (247 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-02 | create / read / update / delete | update category from expense to income also updates the type | As expected: 2 assertion(s) held (82 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-03 | create / read / update / delete | delete -> 204, then 404 | As expected: 3 assertion(s) held (87 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-04 | create / read / update / delete | cannot add to an archived account | As expected: 2 assertion(s) held (81 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-07 | list: filter, search, sort, paginate | default: newest first, 20 per page, meta totals | As expected: 3 assertion(s) held (134 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-08 | list: filter, search, sort, paginate | pagination: page 2 of size 4 | As expected: 2 assertion(s) held (20 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-09 | list: filter, search, sort, paginate | filters combine: type + account + date range | As expected: 1 assertion(s) held (11 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-10 | list: filter, search, sort, paginate | amount range and category filter | As expected: 1 assertion(s) held (11 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-11 | list: filter, search, sort, paginate | search is case-insensitive; % and _ are matched literally | As expected: 3 assertion(s) held (25 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-12 | list: filter, search, sort, paginate | sort by amount ascending | As expected: 1 assertion(s) held (10 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-14 | list: filter, search, sort, paginate | page beyond the end -> empty list, correct total | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| BUD-01 | budgets | spent counts only same category, month and currency; remaining and % exact | As expected: 2 assertion(s) held (336 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
+| BUD-02 | budgets | status: ok below 80 %, exceeded at 100 %+, negative remaining shown | As expected: 2 assertion(s) held (96 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
+| BUD-05 | budgets | list by month, update limit, delete | As expected: 6 assertion(s) held (122 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
+| DASH-01 | dashboard | summary: balances per currency, month totals, top categories, budget counts | As expected: 7 assertion(s) held (299 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
+| DASH-02 | dashboard | analytics: one row per month including empty months | As expected: 4 assertion(s) held (101 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
+| ACC-01 | accounts | create -> 201 with Location header; balance equals opening balance | As expected: 3 assertion(s) held (316 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-02 | accounts | balance = opening + income - expense, exactly | As expected: 1 assertion(s) held (81 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-05 | accounts | archive hides the account from the default list; includeArchived shows it | As expected: 4 assertion(s) held (79 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-06 | accounts | cannot change currency once transactions exist -> 409 CURRENCY_LOCKED | As expected: 2 assertion(s) held (52 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-07 | accounts | delete: empty account -> 204; account with transactions -> 409 | As expected: 4 assertion(s) held (97 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| CAT-01 | categories | create, filter by type, rename | As expected: 4 assertion(s) held (39 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| CAT-03 | categories | delete unused -> 204; delete used -> 409 CATEGORY_IN_USE | As expected: 3 assertion(s) held (241 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| USR-01 | profile | update name and base currency | As expected: 2 assertion(s) held (291 ms) | ✅ PASS | `tests/integration/users.test.js` |
+| USR-04 | password change | success: old password stops working, new one works, OTHER sessions are logged out | As expected: 6 assertion(s) held (90 ms) | ✅ PASS | `tests/integration/users.test.js` |
+| USR-06 | profile deletion | deletes all user data and all of their sessions | As expected: 4 assertion(s) held (100 ms) | ✅ PASS | `tests/integration/users.test.js` |
+| UNIT-25 | csvCell (one CSV field) | plain text, numbers and empty values are written as they are | As expected: 4 assertion(s) held (2 ms) | ✅ PASS | `tests/unit/csv.test.js` |
+| UNIT-26 | csvCell (one CSV field) | commas, quotes and line breaks are quoted; inner quotes are doubled (RFC 4180) | As expected: 4 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/csv.test.js` |
+| UNIT-28 | toCsv (whole file) | header row, one line per row, CRLF line endings, UTF-8 byte order mark | As expected: 2 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/csv.test.js` |
 | UNIT-01 | buildUpdateSet (dynamic UPDATE builder) | maps allowed properties to columns with numbered placeholders | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/utils.test.js` |
-| UNIT-02 | buildUpdateSet (dynamic UPDATE builder) | ignores undefined values and properties not in the whitelist | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/utils.test.js` |
+| UNIT-02 | buildUpdateSet (dynamic UPDATE builder) | ignores undefined values and properties not in the whitelist | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
 | UNIT-03 | buildUpdateSet (dynamic UPDATE builder) | keeps null (used to clear a value, e.g. un-archiving) | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
-| UNIT-04 | buildUpdateSet (dynamic UPDATE builder) | nothing to update -> empty clause | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/utils.test.js` |
+| UNIT-04 | buildUpdateSet (dynamic UPDATE builder) | nothing to update -> empty clause | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
 | UNIT-05 (case 1/4) | escapeLike | escapeLike("50%") -> "50\\%" | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
 | UNIT-05 (case 2/4) | escapeLike | escapeLike("a_b") -> "a\\_b" | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/utils.test.js` |
 | UNIT-05 (case 3/4) | escapeLike | escapeLike("back\\slash") -> "back\\\\slash" | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
-| UNIT-05 (case 4/4) | escapeLike | escapeLike("plain text") -> "plain text" | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/utils.test.js` |
+| UNIT-05 (case 4/4) | escapeLike | escapeLike("plain text") -> "plain text" | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
 | UNIT-06 (case 1/7) | date helpers | isRealDate("2026-02-28") -> true | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
-| UNIT-06 (case 2/7) | date helpers | isRealDate("2028-02-29") -> true | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/utils.test.js` |
+| UNIT-06 (case 2/7) | date helpers | isRealDate("2028-02-29") -> true | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
 | UNIT-06 (case 3/7) | date helpers | isRealDate("2026-02-29") -> false | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
 | UNIT-06 (case 4/7) | date helpers | isRealDate("2026-02-30") -> false | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
 | UNIT-06 (case 5/7) | date helpers | isRealDate("2026-13-01") -> false | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
@@ -425,178 +482,190 @@ Requirements without an automated test: 25 of 92 (FR-16, FR-17, DB-11, API-08, S
 | UNIT-06 (case 7/7) | date helpers | isRealDate("not-a-date") -> false | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
 | UNIT-07 | date helpers | addDays crosses month and year boundaries | As expected: 2 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/utils.test.js` |
 | UNIT-08 | date helpers | shiftMonth handles year boundaries and long months | As expected: 3 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/utils.test.js` |
-| UNIT-09 | AppError factory helpers | status codes and codes are set consistently | As expected: 5 assertion(s) held (2 ms) | ✅ PASS | `tests/unit/utils.test.js` |
+| UNIT-09 | AppError factory helpers | status codes and codes are set consistently | As expected: 5 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/utils.test.js` |
 
-### Validation tests (98)
+### Validation tests (101)
 
 | ID | What is tested | Expected result | Actual result | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| DB-S01 | users | duplicate email is rejected | As expected: 1 assertion(s) held (93 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S02 | users | upper-case email is rejected (app must normalise first) | As expected: 1 assertion(s) held (94 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S03 | users | invalid currency code is rejected | As expected: 1 assertion(s) held (84 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S04 | users | missing password hash is rejected | As expected: 1 assertion(s) held (197 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S05 | accounts | same account name twice for one user (case-insensitive) is rejected | As expected: 1 assertion(s) held (98 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S06 | accounts | two users may both have an account called "Cash" | As expected: 1 assertion(s) held (104 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S07 | transactions | zero and negative amounts are rejected | As expected: 2 assertion(s) held (103 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S08 | transactions | date before 2000-01-01 is rejected | As expected: 1 assertion(s) held (101 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S09 | transactions | impossible date (Feb 30) is rejected | As expected: 1 assertion(s) held (103 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S12 | transactions | transaction type must match category type (no "Salary" expense) | As expected: 1 assertion(s) held (113 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S15 | budgets | month must be the first day of the month | As expected: 1 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S16 | budgets | only one budget per category per month | As expected: 1 assertion(s) held (120 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S17 | budgets | budget on an INCOME category is rejected | As expected: 1 assertion(s) held (111 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S18 | budgets | zero budget limit is rejected | As expected: 1 assertion(s) held (98 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S23 | misc | unknown audit action is rejected | As expected: 1 assertion(s) held (2 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| TX-05 (case 1/10) | validation | negative amount -> 400 on field { amount: '-5' } | As expected: 2 assertion(s) held (66 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-05 (case 2/10) | validation | zero amount -> 400 on field { amount: '0' } | As expected: 2 assertion(s) held (65 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-05 (case 3/10) | validation | three decimals -> 400 on field { amount: '1.005' } | As expected: 2 assertion(s) held (67 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-05 (case 4/10) | validation | text amount -> 400 on field { amount: 'ten' } | As expected: 2 assertion(s) held (67 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-05 (case 5/10) | validation | impossible date -> 400 on field { occurredOn: '2026-02-30' } | As expected: 2 assertion(s) held (91 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-05 (case 6/10) | validation | wrong date format -> 400 on field { occurredOn: '30/11/2026' } | As expected: 2 assertion(s) held (67 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-05 (case 7/10) | validation | before 2000 -> 400 on field { occurredOn: '1999-12-31' } | As expected: 2 assertion(s) held (64 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-05 (case 8/10) | validation | too far in future -> 400 on field { occurredOn: '2028-01-01' } | As expected: 2 assertion(s) held (61 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-05 (case 9/10) | validation | description too long -> 400 on field { description: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… | As expected: 2 assertion(s) held (64 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-05 (case 10/10) | validation | missing account -> 400 on field { accountId: undefined } | As expected: 2 assertion(s) held (65 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-06 | validation | unknown account / category id -> 400 INVALID_REFERENCE | As expected: 3 assertion(s) held (73 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-15 | validation | negative amount and empty date -> exactly one clear message per field | As expected: 3 assertion(s) held (64 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-16 | validation | missing account and category -> "Choose an account." / "Choose a category." | As expected: 3 assertion(s) held (63 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| TX-13 | list: filter, search, sort, paginate | invalid query params -> 400 (sort column whitelist, limit cap, from > to) | As expected: 6 assertion(s) held (43 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
-| BUD-03 | budgets | duplicate category+month -> 409 BUDGET_EXISTS | As expected: 2 assertion(s) held (169 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
-| BUD-04 | budgets | income category -> 400; bad month format -> 400; zero limit -> 400 | As expected: 2 assertion(s) held (101 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
-| DASH-03 | dashboard | analytics months must be 1..24 | As expected: 2 assertion(s) held (65 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
-| ACC-03 | accounts | validation: bad type, unsupported currency, too many decimals | As expected: 2 assertion(s) held (22 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-04 | accounts | duplicate name (case-insensitive) -> 409 ACCOUNT_NAME_TAKEN | As expected: 2 assertion(s) held (121 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-08 | accounts | PATCH with empty body -> 400 | As expected: 1 assertion(s) held (30 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-09 (case 1/5) | accounts | invalid id "abc" -> 400, never reaches SQL | As expected: 1 assertion(s) held (34 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-09 (case 2/5) | accounts | invalid id "-1" -> 400, never reaches SQL | As expected: 1 assertion(s) held (20 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-09 (case 3/5) | accounts | invalid id "1.5" -> 400, never reaches SQL | As expected: 1 assertion(s) held (19 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-09 (case 4/5) | accounts | invalid id "0x10" -> 400, never reaches SQL | As expected: 1 assertion(s) held (18 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-09 (case 5/5) | accounts | invalid id "1 OR 1=1" -> 400, never reaches SQL | As expected: 1 assertion(s) held (20 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| ACC-10 | accounts | non-existent id -> 404 | As expected: 1 assertion(s) held (21 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| CAT-02 | categories | duplicate name+type -> 409; same name different type is allowed | As expected: 3 assertion(s) held (139 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| CAT-04 | categories | type cannot be changed via PATCH (unknown field is ignored, name required) | As expected: 1 assertion(s) held (53 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
-| AUTH-04 | POST /api/auth/register | duplicate email (different case) -> 409 EMAIL_TAKEN | As expected: 2 assertion(s) held (22 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-05 | POST /api/auth/register | missing fields -> 400 with one detail per problem | As expected: 3 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-06 (case 1/3) | POST /api/auth/register | weak password "short1" is rejected | As expected: 2 assertion(s) held (5 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-06 (case 2/3) | POST /api/auth/register | weak password "onlyletters" is rejected | As expected: 2 assertion(s) held (5 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| CSV-05 | CSV export | invalid filters -> 400 JSON validation error, as for the list | As expected: 4 assertion(s) held (59 ms) | ✅ PASS | `tests/integration/transactions-export.test.js` |
+| CSV-08 | CSV export | more than 10,000 matching rows -> 400 EXPORT_TOO_LARGE; narrower filters work | As expected: 8 assertion(s) held (1343 ms) | ✅ PASS | `tests/integration/transactions-export.test.js` |
+| AUTH-04 | POST /api/auth/register | duplicate email (different case) -> 409 EMAIL_TAKEN | As expected: 2 assertion(s) held (25 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-05 | POST /api/auth/register | missing fields -> 400 with one detail per problem | As expected: 3 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-06 (case 1/3) | POST /api/auth/register | weak password "short1" is rejected | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-06 (case 2/3) | POST /api/auth/register | weak password "onlyletters" is rejected | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/auth.test.js` |
 | AUTH-06 (case 3/3) | POST /api/auth/register | weak password "12345678" is rejected | As expected: 2 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-07 | POST /api/auth/register | invalid email format and unsupported currency are rejected | As expected: 2 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-07 | POST /api/auth/register | invalid email format and unsupported currency are rejected | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/auth.test.js` |
 | AUTH-08 | POST /api/auth/register | malformed JSON -> 400 INVALID_JSON | As expected: 2 assertion(s) held (10 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| USR-02 | profile | email cannot be changed through profile update | As expected: 2 assertion(s) held (21 ms) | ✅ PASS | `tests/integration/users.test.js` |
-| USR-03 | password change | wrong current password -> 400 WRONG_PASSWORD | As expected: 2 assertion(s) held (24 ms) | ✅ PASS | `tests/integration/users.test.js` |
+| DB-S01 | users | duplicate email is rejected | As expected: 1 assertion(s) held (122 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S02 | users | upper-case email is rejected (app must normalise first) | As expected: 1 assertion(s) held (111 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S03 | users | invalid currency code is rejected | As expected: 1 assertion(s) held (106 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S04 | users | missing password hash is rejected | As expected: 1 assertion(s) held (109 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S05 | accounts | same account name twice for one user (case-insensitive) is rejected | As expected: 1 assertion(s) held (126 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S06 | accounts | two users may both have an account called "Cash" | As expected: 1 assertion(s) held (122 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S07 | transactions | zero and negative amounts are rejected | As expected: 2 assertion(s) held (132 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S08 | transactions | date before 2000-01-01 is rejected | As expected: 1 assertion(s) held (125 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S09 | transactions | impossible date (Feb 30) is rejected | As expected: 1 assertion(s) held (230 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S12 | transactions | transaction type must match category type (no "Salary" expense) | As expected: 1 assertion(s) held (127 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S15 | budgets | month must be the first day of the month | As expected: 1 assertion(s) held (4 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S16 | budgets | only one budget per category per month | As expected: 1 assertion(s) held (134 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S17 | budgets | budget on an INCOME category is rejected | As expected: 1 assertion(s) held (128 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S18 | budgets | zero budget limit is rejected | As expected: 1 assertion(s) held (112 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S23 | misc | unknown audit action is rejected | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| TX-05 (case 1/10) | validation | negative amount -> 400 on field { amount: '-5' } | As expected: 2 assertion(s) held (59 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-05 (case 2/10) | validation | zero amount -> 400 on field { amount: '0' } | As expected: 2 assertion(s) held (58 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-05 (case 3/10) | validation | three decimals -> 400 on field { amount: '1.005' } | As expected: 2 assertion(s) held (63 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-05 (case 4/10) | validation | text amount -> 400 on field { amount: 'ten' } | As expected: 2 assertion(s) held (62 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-05 (case 5/10) | validation | impossible date -> 400 on field { occurredOn: '2026-02-30' } | As expected: 2 assertion(s) held (65 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-05 (case 6/10) | validation | wrong date format -> 400 on field { occurredOn: '30/11/2026' } | As expected: 2 assertion(s) held (62 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-05 (case 7/10) | validation | before 2000 -> 400 on field { occurredOn: '1999-12-31' } | As expected: 2 assertion(s) held (59 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-05 (case 8/10) | validation | too far in future -> 400 on field { occurredOn: '2028-01-20' } | As expected: 2 assertion(s) held (62 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-05 (case 9/10) | validation | description too long -> 400 on field { description: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… | As expected: 2 assertion(s) held (61 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-05 (case 10/10) | validation | missing account -> 400 on field { accountId: undefined } | As expected: 2 assertion(s) held (62 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-06 | validation | unknown account / category id -> 400 INVALID_REFERENCE | As expected: 3 assertion(s) held (73 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-15 | validation | negative amount and empty date -> exactly one clear message per field | As expected: 3 assertion(s) held (61 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-16 | validation | missing account and category -> "Choose an account." / "Choose a category." | As expected: 3 assertion(s) held (60 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| TX-13 | list: filter, search, sort, paginate | invalid query params -> 400 (sort column whitelist, limit cap, from > to) | As expected: 6 assertion(s) held (37 ms) | ✅ PASS | `tests/integration/transactions.test.js` |
+| BUD-03 | budgets | duplicate category+month -> 409 BUDGET_EXISTS | As expected: 2 assertion(s) held (192 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
+| BUD-04 | budgets | income category -> 400; bad month format -> 400; zero limit -> 400 | As expected: 2 assertion(s) held (107 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
+| DASH-03 | dashboard | analytics months must be 1..24 | As expected: 2 assertion(s) held (68 ms) | ✅ PASS | `tests/integration/budgets-dashboard.test.js` |
+| ACC-03 | accounts | validation: bad type, unsupported currency, too many decimals | As expected: 2 assertion(s) held (21 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-04 | accounts | duplicate name (case-insensitive) -> 409 ACCOUNT_NAME_TAKEN | As expected: 2 assertion(s) held (148 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-08 | accounts | PATCH with empty body -> 400 | As expected: 1 assertion(s) held (39 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-09 (case 1/5) | accounts | invalid id "abc" -> 400, never reaches SQL | As expected: 1 assertion(s) held (26 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-09 (case 2/5) | accounts | invalid id "-1" -> 400, never reaches SQL | As expected: 1 assertion(s) held (24 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-09 (case 3/5) | accounts | invalid id "1.5" -> 400, never reaches SQL | As expected: 1 assertion(s) held (23 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-09 (case 4/5) | accounts | invalid id "0x10" -> 400, never reaches SQL | As expected: 1 assertion(s) held (22 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-09 (case 5/5) | accounts | invalid id "1 OR 1=1" -> 400, never reaches SQL | As expected: 1 assertion(s) held (22 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| ACC-10 | accounts | non-existent id -> 404 | As expected: 1 assertion(s) held (22 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| CAT-02 | categories | duplicate name+type -> 409; same name different type is allowed | As expected: 3 assertion(s) held (150 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| CAT-04 | categories | type cannot be changed via PATCH (unknown field is ignored, name required) | As expected: 1 assertion(s) held (51 ms) | ✅ PASS | `tests/integration/accounts-categories.test.js` |
+| USR-02 | profile | email cannot be changed through profile update | As expected: 2 assertion(s) held (23 ms) | ✅ PASS | `tests/integration/users.test.js` |
+| USR-03 | password change | wrong current password -> 400 WRONG_PASSWORD | As expected: 2 assertion(s) held (26 ms) | ✅ PASS | `tests/integration/users.test.js` |
 | UNIT-10 (case 1/6) | moneyString | accepts "1500" -> "1500" (always a string) | As expected: 2 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-10 (case 2/6) | moneyString | accepts "1500.5" -> "1500.5" (always a string) | As expected: 2 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-10 (case 3/6) | moneyString | accepts 1500.5 -> "1500.5" (always a string) | As expected: 2 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-10 (case 4/6) | moneyString | accepts "0.01" -> "0.01" (always a string) | As expected: 2 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-10 (case 4/6) | moneyString | accepts "0.01" -> "0.01" (always a string) | As expected: 2 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-10 (case 5/6) | moneyString | accepts " 42 " -> "42" (always a string) | As expected: 2 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-10 (case 6/6) | moneyString | accepts "999999999999.99" -> "999999999999.99" (always a string) | As expected: 2 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-11 (case 1/11) | moneyString | rejects "0" for a positive amount | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-11 (case 2/11) | moneyString | rejects "0.00" for a positive amount | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-11 (case 1/11) | moneyString | rejects "0" for a positive amount | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-11 (case 2/11) | moneyString | rejects "0.00" for a positive amount | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-11 (case 3/11) | moneyString | rejects "-5" for a positive amount | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-11 (case 4/11) | moneyString | rejects "1.234" for a positive amount | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-11 (case 5/11) | moneyString | rejects "1e5" for a positive amount | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-11 (case 6/11) | moneyString | rejects "abc" for a positive amount | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-11 (case 5/11) | moneyString | rejects "1e5" for a positive amount | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-11 (case 6/11) | moneyString | rejects "abc" for a positive amount | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-11 (case 7/11) | moneyString | rejects "" for a positive amount | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-11 (case 8/11) | moneyString | rejects "1,000" for a positive amount | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-11 (case 8/11) | moneyString | rejects "1,000" for a positive amount | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-11 (case 9/11) | moneyString | rejects "1000000000000" for a positive amount | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-11 (case 10/11) | moneyString | rejects null for a positive amount | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-11 (case 11/11) | moneyString | rejects true for a positive amount | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-11 (case 10/11) | moneyString | rejects null for a positive amount | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-11 (case 11/11) | moneyString | rejects true for a positive amount | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-12 | moneyString | negative allowed only where configured (opening balance) | As expected: 2 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-13 (case 1/2) | idParam / month / currency | idParam "1" -> 1 | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-13 (case 2/2) | idParam / month / currency | idParam "42" -> 42 | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-14 (case 1/6) | idParam / month / currency | idParam rejects "0x1" | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-13 (case 2/2) | idParam / month / currency | idParam "42" -> 42 | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-14 (case 1/6) | idParam / month / currency | idParam rejects "0x1" | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-14 (case 2/6) | idParam / month / currency | idParam rejects "-1" | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-14 (case 3/6) | idParam / month / currency | idParam rejects "1.0" | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-14 (case 3/6) | idParam / month / currency | idParam rejects "1.0" | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-14 (case 4/6) | idParam / month / currency | idParam rejects " 1" | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-14 (case 5/6) | idParam / month / currency | idParam rejects "1 OR 1=1" | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-14 (case 6/6) | idParam / month / currency | idParam rejects "1234567890123456" | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-14 (case 5/6) | idParam / month / currency | idParam rejects "1 OR 1=1" | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-14 (case 6/6) | idParam / month / currency | idParam rejects "1234567890123456" | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-15 | idParam / month / currency | month converts YYYY-MM to the first day and rejects bad months | As expected: 5 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-16 | idParam / month / currency | currency is upper-cased and must be supported | As expected: 2 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-17 | request schemas | registration normalises email and keeps the password untouched | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-18 | request schemas | transaction list query has safe defaults and caps | As expected: 3 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-19 | request schemas | unknown properties are dropped (no mass assignment) | As expected: 2 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-20 (case 1/6) | one clear message per problem | amount "-5" -> only "Must be greater than 0." | As expected: 1 assertion(s) held (2 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-20 (case 2/6) | one clear message per problem | amount "0" -> only "Must be greater than 0." | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-20 (case 3/6) | one clear message per problem | amount "" -> only "Enter an amount." | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-20 (case 4/6) | one clear message per problem | amount "abc" -> only "Must be an amount with at most 12 digits and 2 decimal places." | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-20 (case 5/6) | one clear message per problem | amount "1.234" -> only "Must be an amount with at most 12 digits and 2 decimal places." | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-20 (case 1/6) | one clear message per problem | amount "-5" -> only "Must be greater than 0." | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-20 (case 2/6) | one clear message per problem | amount "0" -> only "Must be greater than 0." | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-20 (case 3/6) | one clear message per problem | amount "" -> only "Enter an amount." | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-20 (case 4/6) | one clear message per problem | amount "abc" -> only "Must be an amount with at most 12 digits and 2 decimal places." | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-20 (case 5/6) | one clear message per problem | amount "1.234" -> only "Must be an amount with at most 12 digits and 2 decimal places." | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-20 (case 6/6) | one clear message per problem | amount null -> only "Must be an amount like 1500 or 1500.50." | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-21 | one clear message per problem | filter amounts may be 0 but not negative; opening balances may be negative | As expected: 3 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-22 (case 1/6) | one clear message per problem | transaction date "" -> only "Enter a date." | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-22 (case 2/6) | one clear message per problem | transaction date undefined -> only "Enter a date." | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-22 (case 2/6) | one clear message per problem | transaction date undefined -> only "Enter a date." | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-22 (case 3/6) | one clear message per problem | transaction date "30/11/2026" -> only "Must be a date in YYYY-MM-DD format." | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-22 (case 4/6) | one clear message per problem | transaction date "2026-02-30" -> only "Must be a real calendar date." | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-22 (case 5/6) | one clear message per problem | transaction date "1999-12-31" -> only "Must be on or after 2000-01-01." | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-22 (case 4/6) | one clear message per problem | transaction date "2026-02-30" -> only "Must be a real calendar date." | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-22 (case 5/6) | one clear message per problem | transaction date "1999-12-31" -> only "Must be on or after 2000-01-01." | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
 | UNIT-22 (case 6/6) | one clear message per problem | transaction date "2999-01-01" -> only "Cannot be more than one year in the future." | As expected: 1 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-24 | one clear message per problem | ids in a request body: a missing id says what to choose (defect D-06), wrong ids say why | As expected: 5 assertion(s) held (3 ms) | ✅ PASS | `tests/unit/validators.test.js` |
-| UNIT-23 | one clear message per problem | date filters and months also stop at the first problem | As expected: 3 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-24 | one clear message per problem | ids in a request body: a missing id says what to choose (defect D-06), wrong ids say why | As expected: 5 assertion(s) held (2 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| UNIT-23 | one clear message per problem | date filters and months also stop at the first problem | As expected: 3 assertion(s) held (0 ms) | ✅ PASS | `tests/unit/validators.test.js` |
+| E2E-37 | Real Chrome browser against the running server | Export CSV is disabled while the filters are invalid (nothing to export) | As expected | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 
-### Security tests (70)
+### Security tests (79)
 
 | ID | What is tested | Expected result | Actual result | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| DB-S10 | transactions | cannot attach a transaction to ANOTHER user's account | As expected: 1 assertion(s) held (116 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S11 | transactions | cannot use ANOTHER user's category | As expected: 1 assertion(s) held (113 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| PAGE-05 | page routing | no page contains inline scripts, inline event handlers or style attributes (CSP-compatible) | As expected: 21 assertion(s) held (80 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-07 | static assets | no directory listing and no access outside the frontend folder | As expected: 3 assertion(s) held (20 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| SEC-H01 | security headers (Helmet) | API responses carry the security headers and no-store caching | As expected: 10 assertion(s) held (97 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-H02 | security headers (Helmet) | non-API responses also get a CSP (Express 404 page: even stricter default-src none) | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-H03 | security headers (Helmet) | HSTS is NOT sent outside production (only meaningful over HTTPS) | As expected: 1 assertion(s) held (6 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-H04 | security headers (Helmet) | no session cookie is issued to anonymous visitors | As expected: 1 assertion(s) held (6 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-RL01 | rate limiting | 4th FAILED login within the window -> 429; successful logins do not count | As expected: 7 assertion(s) held (134 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-RL02 | rate limiting | registration is limited per IP | As expected: 1 assertion(s) held (33 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-RL03 | rate limiting | responses include standard RateLimit headers | As expected: 2 assertion(s) held (14 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-C01 | CORS | a foreign origin gets NO Access-Control-Allow-Origin (browser blocks reading) | As expected: 2 assertion(s) held (11 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-C02 | CORS | an explicitly allowed origin is accepted, with credentials, never "*" | As expected: 2 assertion(s) held (9 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-X01 | CSRF | logged-in victim + request from evil origin -> 403, nothing changes | As expected: 3 assertion(s) held (35 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-X02 | CSRF | same-origin browser request (Origin matches Host) is allowed | As expected: 1 assertion(s) held (25 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-X03 (case 1/3) | CSRF | body sent as application/x-www-form-urlencoded (what an HTML form can send) -> 415 | As expected: 2 assertion(s) held (27 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-X03 (case 2/3) | CSRF | body sent as text/plain (what an HTML form can send) -> 415 | As expected: 2 assertion(s) held (23 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-X03 (case 3/3) | CSRF | body sent as multipart/form-data; boundary=x (what an HTML form can send) -> 415 | As expected: 2 assertion(s) held (25 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-X04 | CSRF | the session cookie is SameSite=Lax and HttpOnly | As expected: 2 assertion(s) held (12 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-S01 (case 1/4) | injection and unsafe input | SQL payload "' OR '1'='1" as login email/password -> 400/401, never 500 | As expected: 2 assertion(s) held (14 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-S01 (case 2/4) | injection and unsafe input | SQL payload "'; DROP TABLE users; --" as login email/password -> 400/401, never 500 | As expected: 2 assertion(s) held (26 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-S01 (case 3/4) | injection and unsafe input | SQL payload "1; DELETE FROM transactions" as login email/password -> 400/401, never 500 | As expected: 2 assertion(s) held (14 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-S01 (case 4/4) | injection and unsafe input | SQL payload "\\' UNION SELECT password_hash FROM users --" as login email/password -> 400/401, never 500 | As expected: 2 assertion(s) held (13 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-S02 | injection and unsafe input | SQL payloads in search are treated as plain text | As expected: 8 assertion(s) held (180 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-S03 | injection and unsafe input | SQL payload stored as a description comes back verbatim; tables intact | As expected: 2 assertion(s) held (50 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-S04 | injection and unsafe input | SQL payloads in ids, sort and numeric filters -> 400 | As expected: 5 assertion(s) held (46 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-S05 | injection and unsafe input | XSS payload is stored as text and returned as JSON, never as HTML | As expected: 4 assertion(s) held (48 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-S06 | injection and unsafe input | repeated query parameters (?type=a&type=b) are rejected, not merged | As expected: 1 assertion(s) held (20 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-S07 | injection and unsafe input | JSON array or __proto__ keys as body cannot change behaviour | As expected: 4 assertion(s) held (29 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-S08 | injection and unsafe input | password longer than 72 bytes is rejected at registration (bcrypt would silently truncate it) | As expected: 1 assertion(s) held (6 ms) | ✅ PASS | `tests/security/security.test.js` |
-| SEC-E01 | safe error messages | unexpected server error -> generic 500; no message, stack or SQL leaks | As expected: 4 assertion(s) held (21 ms) | ✅ PASS | `tests/security/security.test.js` |
-| OWN-01 (case 1/11) | ownership | Bob sends GET request #0 to Alice's resource -> 404 | As expected: 2 assertion(s) held (10 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-01 (case 2/11) | ownership | Bob sends PATCH request #1 to Alice's resource -> 404 | As expected: 2 assertion(s) held (9 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-01 (case 3/11) | ownership | Bob sends DELETE request #2 to Alice's resource -> 404 | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-01 (case 4/11) | ownership | Bob sends GET request #3 to Alice's resource -> 404 | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-01 (case 5/11) | ownership | Bob sends PATCH request #4 to Alice's resource -> 404 | As expected: 2 assertion(s) held (9 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-01 (case 6/11) | ownership | Bob sends DELETE request #5 to Alice's resource -> 404 | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-01 (case 7/11) | ownership | Bob sends PATCH request #6 to Alice's resource -> 404 | As expected: 2 assertion(s) held (10 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-01 (case 8/11) | ownership | Bob sends DELETE request #7 to Alice's resource -> 404 | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-01 (case 9/11) | ownership | Bob sends GET request #8 to Alice's resource -> 404 | As expected: 2 assertion(s) held (9 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-01 (case 10/11) | ownership | Bob sends PATCH request #9 to Alice's resource -> 404 | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-01 (case 11/11) | ownership | Bob sends DELETE request #10 to Alice's resource -> 404 | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-02 | ownership | Bob cannot record a transaction on Alice's account or with Alice's category | As expected: 1 assertion(s) held (18 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-03 | ownership | Bob cannot move his own transaction onto Alice's account | As expected: 1 assertion(s) held (22 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-04 | ownership | Bob cannot create a budget on Alice's category | As expected: 1 assertion(s) held (9 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-05 | ownership | lists and dashboard never include Alice's data; filtering by her account id returns nothing | As expected: 10 assertion(s) held (217 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| OWN-06 | ownership | after all of Bob's attempts, Alice's data is unchanged | As expected: 3 assertion(s) held (35 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
-| SEC-P01 | production mode (behind an HTTPS proxy) | via the HTTPS proxy the session cookie is Secure, HttpOnly and SameSite=Lax | As expected: 5 assertion(s) held (2 ms) | ✅ PASS | `tests/security/production-mode.test.js` |
-| SEC-P02 | production mode (behind an HTTPS proxy) | over plain HTTP the session cookie is withheld (a Secure cookie is never sent unencrypted) | As expected: 2 assertion(s) held (1 ms) | ✅ PASS | `tests/security/production-mode.test.js` |
+| CSV-01 | CSV export | without a session -> 401 JSON error, no file | As expected: 3 assertion(s) held (184 ms) | ✅ PASS | `tests/integration/transactions-export.test.js` |
+| CSV-06 | CSV export | a user's file never contains another user's transactions | As expected: 7 assertion(s) held (118 ms) | ✅ PASS | `tests/integration/transactions-export.test.js` |
+| CSV-07 | CSV export | text that a spreadsheet would run as a formula is written as plain text (CSV injection) | As expected: 3 assertion(s) held (83 ms) | ✅ PASS | `tests/integration/transactions-export.test.js` |
+| AUTH-09 | POST /api/auth/register | body over 10 KB -> 413 | As expected: 1 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-11 | POST /api/auth/login | wrong password and unknown email give the SAME 401 response | As expected: 4 assertion(s) held (34 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-12 | POST /api/auth/login | login issues a NEW session id (prevents session fixation) | As expected: 1 assertion(s) held (39 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-13 | POST /api/auth/login | failed and successful logins are written to audit_logs | As expected: 2 assertion(s) held (166 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-14 | logout and protected routes | no cookie -> 401 on protected routes | As expected: 10 assertion(s) held (33 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-15 | logout and protected routes | after logout the OLD cookie no longer works (server-side session destroyed) | As expected: 2 assertion(s) held (44 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-16 | logout and protected routes | tampered cookie signature is rejected | As expected: 1 assertion(s) held (28 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| AUTH-17 | logout and protected routes | session of a user that no longer exists: 401 AND the session is destroyed, so /login is shown (no redirect loop) | As expected: 4 assertion(s) held (63 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| MISC-02 | misc | unknown API route -> JSON 404; no X-Powered-By header | As expected: 3 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| SEC-RL04 | rate-limit counters in PostgreSQL | two instances of the app share one counter (like two servers behind Render) | As expected: 5 assertion(s) held (227 ms) | ✅ PASS | `tests/security/rate-limit-store.test.js` |
+| SEC-RL05 | rate-limit counters in PostgreSQL | the counters survive a restart (a new app instance starts with the old counts) | As expected: 4 assertion(s) held (48 ms) | ✅ PASS | `tests/security/rate-limit-store.test.js` |
+| SEC-RL06 | rate-limit counters in PostgreSQL | when the window has ended, counting starts again from 1 | As expected: 4 assertion(s) held (58 ms) | ✅ PASS | `tests/security/rate-limit-store.test.js` |
+| SEC-RL07 | rate-limit counters in PostgreSQL | rows whose window has ended are deleted (IP addresses are not kept) | As expected: 1 assertion(s) held (3 ms) | ✅ PASS | `tests/security/rate-limit-store.test.js` |
+| SEC-RL08 | rate-limit counters in PostgreSQL | if the database cannot be reached, requests still pass and the error is logged | As expected: 3 assertion(s) held (9 ms) | ✅ PASS | `tests/security/rate-limit-store.test.js` |
+| SEC-P01 | production mode (behind an HTTPS proxy) | via the HTTPS proxy the session cookie is Secure, HttpOnly and SameSite=Lax | As expected: 5 assertion(s) held (1 ms) | ✅ PASS | `tests/security/production-mode.test.js` |
+| SEC-P02 | production mode (behind an HTTPS proxy) | over plain HTTP the session cookie is withheld (a Secure cookie is never sent unencrypted) | As expected: 2 assertion(s) held (0 ms) | ✅ PASS | `tests/security/production-mode.test.js` |
 | SEC-P03 | production mode (behind an HTTPS proxy) | production responses carry HSTS and CSP upgrade-insecure-requests | As expected: 3 assertion(s) held (0 ms) | ✅ PASS | `tests/security/production-mode.test.js` |
 | SEC-P04 | production mode (behind an HTTPS proxy) | production access log: one JSON line per request, full path, no query string | As expected: 2 assertion(s) held (1 ms) | ✅ PASS | `tests/security/production-mode.test.js` |
-| AUTH-09 | POST /api/auth/register | body over 10 KB -> 413 | As expected: 1 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-11 | POST /api/auth/login | wrong password and unknown email give the SAME 401 response | As expected: 4 assertion(s) held (30 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-12 | POST /api/auth/login | login issues a NEW session id (prevents session fixation) | As expected: 1 assertion(s) held (31 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-13 | POST /api/auth/login | failed and successful logins are written to audit_logs | As expected: 2 assertion(s) held (35 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-14 | logout and protected routes | no cookie -> 401 on protected routes | As expected: 10 assertion(s) held (25 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-15 | logout and protected routes | after logout the OLD cookie no longer works (server-side session destroyed) | As expected: 2 assertion(s) held (34 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-16 | logout and protected routes | tampered cookie signature is rejected | As expected: 1 assertion(s) held (24 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| AUTH-17 | logout and protected routes | session of a user that no longer exists: 401 AND the session is destroyed, so /login is shown (no redirect loop) | As expected: 4 assertion(s) held (39 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| MISC-02 | misc | unknown API route -> JSON 404; no X-Powered-By header | As expected: 3 assertion(s) held (5 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| USR-05 | profile deletion | requires the correct password | As expected: 2 assertion(s) held (30 ms) | ✅ PASS | `tests/integration/users.test.js` |
-| LOG-02 | access log | the query string is never logged (it may contain search text) | As expected: 2 assertion(s) held (9 ms) | ✅ PASS | `tests/unit/requestLogger.test.js` |
-| LOG-04 | access log | only time/method/path/status/ms are logged: no body, cookie or header values; static files skipped | As expected: 3 assertion(s) held (13 ms) | ✅ PASS | `tests/unit/requestLogger.test.js` |
+| LOG-02 | access log | the query string is never logged (it may contain search text) | As expected: 2 assertion(s) held (6 ms) | ✅ PASS | `tests/unit/requestLogger.test.js` |
+| LOG-04 | access log | only time/method/path/status/ms are logged: no body, cookie or header values; static files skipped | As expected: 3 assertion(s) held (10 ms) | ✅ PASS | `tests/unit/requestLogger.test.js` |
+| DB-S10 | transactions | cannot attach a transaction to ANOTHER user's account | As expected: 1 assertion(s) held (142 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S11 | transactions | cannot use ANOTHER user's category | As expected: 1 assertion(s) held (139 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| SEC-H01 | security headers (Helmet) | API responses carry the security headers and no-store caching | As expected: 10 assertion(s) held (132 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-H02 | security headers (Helmet) | non-API responses also get a CSP (Express 404 page: even stricter default-src none) | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-H03 | security headers (Helmet) | HSTS is NOT sent outside production (only meaningful over HTTPS) | As expected: 1 assertion(s) held (7 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-H04 | security headers (Helmet) | no session cookie is issued to anonymous visitors | As expected: 1 assertion(s) held (5 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-RL01 | rate limiting | 4th FAILED login within the window -> 429; successful logins do not count | As expected: 7 assertion(s) held (136 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-RL02 | rate limiting | registration is limited per IP | As expected: 1 assertion(s) held (36 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-RL03 | rate limiting | responses include standard RateLimit headers | As expected: 2 assertion(s) held (12 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-C01 | CORS | a foreign origin gets NO Access-Control-Allow-Origin (browser blocks reading) | As expected: 2 assertion(s) held (10 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-C02 | CORS | an explicitly allowed origin is accepted, with credentials, never "*" | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-X01 | CSRF | logged-in victim + request from evil origin -> 403, nothing changes | As expected: 3 assertion(s) held (43 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-X02 | CSRF | same-origin browser request (Origin matches Host) is allowed | As expected: 1 assertion(s) held (27 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-X03 (case 1/3) | CSRF | body sent as application/x-www-form-urlencoded (what an HTML form can send) -> 415 | As expected: 2 assertion(s) held (28 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-X03 (case 2/3) | CSRF | body sent as text/plain (what an HTML form can send) -> 415 | As expected: 2 assertion(s) held (25 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-X03 (case 3/3) | CSRF | body sent as multipart/form-data; boundary=x (what an HTML form can send) -> 415 | As expected: 2 assertion(s) held (28 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-X04 | CSRF | the session cookie is SameSite=Lax and HttpOnly | As expected: 2 assertion(s) held (15 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-S01 (case 1/4) | injection and unsafe input | SQL payload "' OR '1'='1" as login email/password -> 400/401, never 500 | As expected: 2 assertion(s) held (18 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-S01 (case 2/4) | injection and unsafe input | SQL payload "'; DROP TABLE users; --" as login email/password -> 400/401, never 500 | As expected: 2 assertion(s) held (15 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-S01 (case 3/4) | injection and unsafe input | SQL payload "1; DELETE FROM transactions" as login email/password -> 400/401, never 500 | As expected: 2 assertion(s) held (15 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-S01 (case 4/4) | injection and unsafe input | SQL payload "\\' UNION SELECT password_hash FROM users --" as login email/password -> 400/401, never 500 | As expected: 2 assertion(s) held (16 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-S02 | injection and unsafe input | SQL payloads in search are treated as plain text | As expected: 8 assertion(s) held (234 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-S03 | injection and unsafe input | SQL payload stored as a description comes back verbatim; tables intact | As expected: 2 assertion(s) held (56 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-S04 | injection and unsafe input | SQL payloads in ids, sort and numeric filters -> 400 | As expected: 5 assertion(s) held (46 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-S05 | injection and unsafe input | XSS payload is stored as text and returned as JSON, never as HTML | As expected: 4 assertion(s) held (48 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-S06 | injection and unsafe input | repeated query parameters (?type=a&type=b) are rejected, not merged | As expected: 1 assertion(s) held (22 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-S07 | injection and unsafe input | JSON array or __proto__ keys as body cannot change behaviour | As expected: 4 assertion(s) held (31 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-S08 | injection and unsafe input | password longer than 72 bytes is rejected at registration (bcrypt would silently truncate it) | As expected: 1 assertion(s) held (6 ms) | ✅ PASS | `tests/security/security.test.js` |
+| SEC-E01 | safe error messages | unexpected server error -> generic 500; no message, stack or SQL leaks | As expected: 4 assertion(s) held (22 ms) | ✅ PASS | `tests/security/security.test.js` |
+| OWN-01 (case 1/11) | ownership | Bob sends GET request #0 to Alice's resource -> 404 | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-01 (case 2/11) | ownership | Bob sends PATCH request #1 to Alice's resource -> 404 | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-01 (case 3/11) | ownership | Bob sends DELETE request #2 to Alice's resource -> 404 | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-01 (case 4/11) | ownership | Bob sends GET request #3 to Alice's resource -> 404 | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-01 (case 5/11) | ownership | Bob sends PATCH request #4 to Alice's resource -> 404 | As expected: 2 assertion(s) held (9 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-01 (case 6/11) | ownership | Bob sends DELETE request #5 to Alice's resource -> 404 | As expected: 2 assertion(s) held (9 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-01 (case 7/11) | ownership | Bob sends PATCH request #6 to Alice's resource -> 404 | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-01 (case 8/11) | ownership | Bob sends DELETE request #7 to Alice's resource -> 404 | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-01 (case 9/11) | ownership | Bob sends GET request #8 to Alice's resource -> 404 | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-01 (case 10/11) | ownership | Bob sends PATCH request #9 to Alice's resource -> 404 | As expected: 2 assertion(s) held (9 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-01 (case 11/11) | ownership | Bob sends DELETE request #10 to Alice's resource -> 404 | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-02 | ownership | Bob cannot record a transaction on Alice's account or with Alice's category | As expected: 1 assertion(s) held (18 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-03 | ownership | Bob cannot move his own transaction onto Alice's account | As expected: 1 assertion(s) held (21 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-04 | ownership | Bob cannot create a budget on Alice's category | As expected: 1 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-05 | ownership | lists and dashboard never include Alice's data; filtering by her account id returns nothing | As expected: 10 assertion(s) held (407 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| OWN-06 | ownership | after all of Bob's attempts, Alice's data is unchanged | As expected: 3 assertion(s) held (31 ms) | ✅ PASS | `tests/integration/ownership.test.js` |
+| USR-05 | profile deletion | requires the correct password | As expected: 2 assertion(s) held (35 ms) | ✅ PASS | `tests/integration/users.test.js` |
+| PAGE-05 | page routing | no page contains inline scripts, inline event handlers or style attributes (CSP-compatible) | As expected: 21 assertion(s) held (49 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-07 | static assets | no directory listing and no access outside the frontend folder | As expected: 3 assertion(s) held (14 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| UNIT-27 | csvCell (one CSV field) | text that a spreadsheet would run as a formula gets a leading quote (CSV injection) | As expected: 8 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/csv.test.js` |
 | E2E-08 | Real Chrome browser against the running server | XSS: HTML/script in a description is shown as text and NOT executed | As expected: window.__xss=None | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-22 | Real Chrome browser against the running server | Open redirect blocked: ?next=https://evil.example ends on /dashboard | As expected: http://localhost:3000/dashboard | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-24 | Real Chrome browser against the running server | No CSP violations on any page during the journey | As expected | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
@@ -605,48 +674,50 @@ Requirements without an automated test: 25 of 92 (FR-16, FR-17, DB-11, API-08, S
 | RES-07 | Real Chrome browser against the running server | 10 failed logins: generic message each time; 11th: 'Too many requests' shown in the form | As expected: Too many requests. Please wait a few minutes and try again. | ✅ PASS | `backend/tests/e2e/resilience_check.py` |
 | RES-08 | Real Chrome browser against the running server | While limited, even the correct password is refused (attacker can't test guesses) | As expected: http://localhost:3000/login | ✅ PASS | `backend/tests/e2e/resilience_check.py` |
 
-### Integration tests (75)
+### Integration tests (79)
 
 | ID | What is tested | Expected result | Actual result | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| DB-S19 | deletion behaviour | account with transactions cannot be deleted | As expected: 1 assertion(s) held (113 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S20 | deletion behaviour | category used by transactions cannot be deleted | As expected: 1 assertion(s) held (118 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S21 | deletion behaviour | deleting an unused category also deletes its budgets | As expected: 1 assertion(s) held (114 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S22 | deletion behaviour | deleting a user removes all their data but keeps audit rows (user_id set NULL) | As expected: 5 assertion(s) held (19 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S24 | misc | updated_at changes automatically on UPDATE | As expected: 1 assertion(s) held (125 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S25 | indexes and migrations | the indexes behind the main queries exist | As expected: 1 assertion(s) held (18 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| DB-S26 | indexes and migrations | running the migrations again applies nothing (safe on every deploy) | As expected: 2 assertion(s) held (96 ms) | ✅ PASS | `tests/integration/schema.test.js` |
-| PAGE-01 | page routing | "/" sends anonymous visitors to /login and logged-in users to /dashboard | As expected: 2 assertion(s) held (212 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-02 (case 1/5) | page routing | /dashboard without a session -> 302 to /login?next=... | As expected: 2 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-02 (case 2/5) | page routing | /accounts without a session -> 302 to /login?next=... | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-02 (case 3/5) | page routing | /transactions without a session -> 302 to /login?next=... | As expected: 2 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-02 (case 4/5) | page routing | /budgets without a session -> 302 to /login?next=... | As expected: 2 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-02 (case 5/5) | page routing | /profile without a session -> 302 to /login?next=... | As expected: 2 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-03 (case 1/5) | page routing | /dashboard with a session -> 200 HTML with the strict CSP | As expected: 5 assertion(s) held (34 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-03 (case 2/5) | page routing | /accounts with a session -> 200 HTML with the strict CSP | As expected: 5 assertion(s) held (26 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-03 (case 3/5) | page routing | /transactions with a session -> 200 HTML with the strict CSP | As expected: 5 assertion(s) held (24 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-03 (case 4/5) | page routing | /budgets with a session -> 200 HTML with the strict CSP | As expected: 5 assertion(s) held (23 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-03 (case 5/5) | page routing | /profile with a session -> 200 HTML with the strict CSP | As expected: 5 assertion(s) held (25 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-04 | page routing | logged-in users visiting /login or /register go to the dashboard | As expected: 2 assertion(s) held (29 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-06 (case 1/7) | static assets | /vendor/bootstrap/css/bootstrap.min.css is served from our own origin | As expected: 3 assertion(s) held (11 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-06 (case 2/7) | static assets | /vendor/bootstrap/js/bootstrap.bundle.min.js is served from our own origin | As expected: 3 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-06 (case 3/7) | static assets | /vendor/chart.js/chart.umd.min.js is served from our own origin | As expected: 3 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-06 (case 4/7) | static assets | /vendor/bootstrap-icons/bootstrap-icons.min.css is served from our own origin | As expected: 3 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-06 (case 5/7) | static assets | /css/app.css is served from our own origin | As expected: 3 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-06 (case 6/7) | static assets | /js/api.js is served from our own origin | As expected: 3 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-06 (case 7/7) | static assets | /assets/favicon.svg is served from our own origin | As expected: 3 assertion(s) held (8 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| PAGE-08 | static assets | an unknown page gets FinTrack's own 404 page (status 404, strict CSP, link home); /api keeps JSON | As expected: 8 assertion(s) held (12 ms) | ✅ PASS | `tests/integration/pages.test.js` |
-| MISC-01 | misc | health endpoint reports database ok | As expected: 2 assertion(s) held (5 ms) | ✅ PASS | `tests/integration/auth.test.js` |
-| MISC-03 | health | database unreachable -> 503 {status:"error"}; the driver error is logged, not sent | As expected: 4 assertion(s) held (10 ms) | ✅ PASS | `tests/integration/health.test.js` |
-| MISC-04 | health | when the database answers again -> 200 {status:"ok", database:"ok"} | As expected: 2 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/health.test.js` |
-| LOG-01 | access log | a request answered inside nested routers is logged with its FULL path | As expected: 2 assertion(s) held (33 ms) | ✅ PASS | `tests/unit/requestLogger.test.js` |
-| LOG-03 | access log | a request that ends in the error handler is logged with its full path and status | As expected: 1 assertion(s) held (23 ms) | ✅ PASS | `tests/unit/requestLogger.test.js` |
-| DB-S27 | withTransaction | a database error inside the transaction undoes the earlier statements | As expected: 2 assertion(s) held (102 ms) | ✅ PASS | `tests/integration/withTransaction.test.js` |
+| MISC-01 | misc | health endpoint reports database ok | As expected: 2 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/auth.test.js` |
+| MISC-03 | health | database unreachable -> 503 {status:"error"}; the driver error is logged, not sent | As expected: 4 assertion(s) held (136 ms) | ✅ PASS | `tests/integration/health.test.js` |
+| MISC-04 | health | when the database answers again -> 200 {status:"ok", database:"ok"} | As expected: 2 assertion(s) held (5 ms) | ✅ PASS | `tests/integration/health.test.js` |
+| LOG-01 | access log | a request answered inside nested routers is logged with its FULL path | As expected: 2 assertion(s) held (19 ms) | ✅ PASS | `tests/unit/requestLogger.test.js` |
+| LOG-03 | access log | a request that ends in the error handler is logged with its full path and status | As expected: 1 assertion(s) held (21 ms) | ✅ PASS | `tests/unit/requestLogger.test.js` |
+| DB-S27 | withTransaction | a database error inside the transaction undoes the earlier statements | As expected: 2 assertion(s) held (135 ms) | ✅ PASS | `tests/integration/withTransaction.test.js` |
 | DB-S28 | withTransaction | an application error (thrown in JavaScript) after a successful INSERT also undoes it | As expected: 2 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/withTransaction.test.js` |
 | DB-S29 | withTransaction | when nothing fails, every statement is committed | As expected: 1 assertion(s) held (4 ms) | ✅ PASS | `tests/integration/withTransaction.test.js` |
-| ARCH-01 | layering rule | controllers never touch the database (no config/db, repositories or pg) | As expected: 1 assertion(s) held (12 ms) | ✅ PASS | `tests/unit/architecture.test.js` |
-| ARCH-02 | layering rule | services contain no HTTP code (no express, controllers or routes) | As expected: 1 assertion(s) held (11 ms) | ✅ PASS | `tests/unit/architecture.test.js` |
-| ARCH-03 | layering rule | repositories only run SQL (no express, services or controllers) | As expected: 1 assertion(s) held (9 ms) | ✅ PASS | `tests/unit/architecture.test.js` |
+| MISC-05 | startup checks | a missing required variable, or a short SESSION_SECRET in production, stops the app at startup | As expected: 5 assertion(s) held (188 ms) | ✅ PASS | `tests/unit/startup.test.js` |
+| MISC-06 | startup checks | an unreachable database makes server.js exit with code 1 before it listens on a port | As expected: 3 assertion(s) held (652 ms) | ✅ PASS | `tests/unit/startup.test.js` |
+| DB-S19 | deletion behaviour | account with transactions cannot be deleted | As expected: 1 assertion(s) held (145 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S20 | deletion behaviour | category used by transactions cannot be deleted | As expected: 1 assertion(s) held (149 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S21 | deletion behaviour | deleting an unused category also deletes its budgets | As expected: 1 assertion(s) held (139 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S22 | deletion behaviour | deleting a user removes all their data but keeps audit rows (user_id set NULL) | As expected: 5 assertion(s) held (22 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S24 | misc | updated_at changes automatically on UPDATE | As expected: 1 assertion(s) held (141 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S25 | indexes and migrations | the indexes behind the main queries exist | As expected: 1 assertion(s) held (18 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| DB-S26 | indexes and migrations | running the migrations again applies nothing (safe on every deploy) | As expected: 2 assertion(s) held (117 ms) | ✅ PASS | `tests/integration/schema.test.js` |
+| PAGE-01 | page routing | "/" sends anonymous visitors to /login and logged-in users to /dashboard | As expected: 2 assertion(s) held (192 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-02 (case 1/5) | page routing | /dashboard without a session -> 302 to /login?next=... | As expected: 2 assertion(s) held (4 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-02 (case 2/5) | page routing | /accounts without a session -> 302 to /login?next=... | As expected: 2 assertion(s) held (3 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-02 (case 3/5) | page routing | /transactions without a session -> 302 to /login?next=... | As expected: 2 assertion(s) held (3 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-02 (case 4/5) | page routing | /budgets without a session -> 302 to /login?next=... | As expected: 2 assertion(s) held (2 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-02 (case 5/5) | page routing | /profile without a session -> 302 to /login?next=... | As expected: 2 assertion(s) held (3 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-03 (case 1/5) | page routing | /dashboard with a session -> 200 HTML with the strict CSP | As expected: 5 assertion(s) held (22 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-03 (case 2/5) | page routing | /accounts with a session -> 200 HTML with the strict CSP | As expected: 5 assertion(s) held (19 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-03 (case 3/5) | page routing | /transactions with a session -> 200 HTML with the strict CSP | As expected: 5 assertion(s) held (18 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-03 (case 4/5) | page routing | /budgets with a session -> 200 HTML with the strict CSP | As expected: 5 assertion(s) held (18 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-03 (case 5/5) | page routing | /profile with a session -> 200 HTML with the strict CSP | As expected: 5 assertion(s) held (18 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-04 | page routing | logged-in users visiting /login or /register go to the dashboard | As expected: 2 assertion(s) held (23 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-06 (case 1/7) | static assets | /vendor/bootstrap/css/bootstrap.min.css is served from our own origin | As expected: 3 assertion(s) held (6 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-06 (case 2/7) | static assets | /vendor/bootstrap/js/bootstrap.bundle.min.js is served from our own origin | As expected: 3 assertion(s) held (7 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-06 (case 3/7) | static assets | /vendor/chart.js/chart.umd.min.js is served from our own origin | As expected: 3 assertion(s) held (5 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-06 (case 4/7) | static assets | /vendor/bootstrap-icons/bootstrap-icons.min.css is served from our own origin | As expected: 3 assertion(s) held (5 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-06 (case 5/7) | static assets | /css/app.css is served from our own origin | As expected: 3 assertion(s) held (4 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-06 (case 6/7) | static assets | /js/api.js is served from our own origin | As expected: 3 assertion(s) held (4 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-06 (case 7/7) | static assets | /assets/favicon.svg is served from our own origin | As expected: 3 assertion(s) held (5 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| PAGE-08 | static assets | an unknown page gets FinTrack's own 404 page (status 404, strict CSP, link home); /api keeps JSON | As expected: 8 assertion(s) held (10 ms) | ✅ PASS | `tests/integration/pages.test.js` |
+| ARCH-01 | layering rule | controllers never touch the database (no config/db, repositories or pg) | As expected: 1 assertion(s) held (2 ms) | ✅ PASS | `tests/unit/architecture.test.js` |
+| ARCH-02 | layering rule | services contain no HTTP code (no express, controllers or routes) | As expected: 1 assertion(s) held (2 ms) | ✅ PASS | `tests/unit/architecture.test.js` |
+| ARCH-03 | layering rule | repositories only run SQL (no express, services or controllers) | As expected: 1 assertion(s) held (1 ms) | ✅ PASS | `tests/unit/architecture.test.js` |
 | E2E-01 | Real Chrome browser against the running server | Anonymous visit to /dashboard redirects to login | As expected: http://localhost:3000/login?next=%2Fdashboard | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-02 | Real Chrome browser against the running server | Register: mismatched confirmation shows a field error, no request | As expected | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-03 | Real Chrome browser against the running server | Register: success logs in, lands on Accounts with a welcome toast | As expected | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
@@ -659,11 +730,13 @@ Requirements without an automated test: 25 of 92 (FR-16, FR-17, DB-11, API-08, S
 | E2E-09 | Real Chrome browser against the running server | Transactions: income shown with +, expense with − | As expected: '10 Nov 2026\t\n<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>\n\tFood & groceries\tM… | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-10 | Real Chrome browser against the running server | Filter by type=expense returns 1 row and is kept in the URL | As expected: http://localhost:3000/transactions?type=expense | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-11 | Real Chrome browser against the running server | Filters survive a page reload | As expected | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
+| E2E-36 | Real Chrome browser against the running server | Export CSV downloads a .csv file with only the filtered rows (type=expense) | As expected: fintrack-transactions-2026-12-16.csv: ['Date,Type,Amount,Currency,Account,Category,Description', '2026-11-… | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-12 | Real Chrome browser against the running server | Invalid filter range (from > to) shows the API's validation message | As expected | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-13 | Real Chrome browser against the running server | Budget: 45,000 of 50,000 (90%) is shown as 'Almost used' | As expected: Almost used | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-14 | Real Chrome browser against the running server | Dashboard: KPI totals match the transactions entered | As expected: UZS 5,000,000.00 / UZS 45,000.00 / UZS 4,955,000.00 | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-15 | Real Chrome browser against the running server | Dashboard: both charts rendered (2 canvases) | As expected | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-16 | Real Chrome browser against the running server | Dashboard: total balance in base currency, USD shown separately | As expected: UZS 5,955,000.00 / USD 200.00 | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
+| E2E-38 | Real Chrome browser against the running server | Leaving a page while it is still loading shows no 'Cannot reach the server' error (D-09) | As expected | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-17 | Real Chrome browser against the running server | Profile: new category added | As expected | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-18 | Real Chrome browser against the running server | Profile: delete is disabled for a category in use | As expected | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
 | E2E-30 | Real Chrome browser against the running server | Delete confirmation: Cancel keeps the category (still there after reload) | As expected | ✅ PASS | `backend/tests/e2e/browser_journey.py` |
@@ -682,7 +755,7 @@ Requirements without an automated test: 25 of 92 (FR-16, FR-17, DB-11, API-08, S
 | RES-02 | Real Chrome browser against the running server | Back online: 'Try again' reloads the data | As expected | ✅ PASS | `backend/tests/e2e/resilience_check.py` |
 | RES-03 | Real Chrome browser against the running server | API 500: dashboard shows the server's safe message and a retry button | As expected | ✅ PASS | `backend/tests/e2e/resilience_check.py` |
 | RES-04 | Real Chrome browser against the running server | After the fault is removed, retry shows the dashboard | As expected | ✅ PASS | `backend/tests/e2e/resilience_check.py` |
-| RES-05 | Real Chrome browser against the running server | Slow API (1.5 s): a loading spinner is shown, then the data | As expected | ✅ PASS | `backend/tests/e2e/resilience_check.py` |
+| RES-05 | Real Chrome browser against the running server | Slow API (answer held back): a loading spinner is shown, then the data | As expected: 1 request(s) held | ✅ PASS | `backend/tests/e2e/resilience_check.py` |
 | RES-06 | Real Chrome browser against the running server | Save button is disabled while saving (prevents duplicate records) | As expected | ✅ PASS | `backend/tests/e2e/resilience_check.py` |
 
 <!-- END GENERATED RESULTS -->
@@ -696,4 +769,5 @@ Requirements without an automated test: 25 of 92 (FR-16, FR-17, DB-11, API-08, S
 | 4 Security | [phase4-test-run.md](phase4-test-run.md) | Cloud (includes the manual production-mode check now automated as SEC-P01…P04) |
 | 5 Frontend | [phase5-frontend-test-run.md](phase5-frontend-test-run.md) + `phase5-screenshots/` | Cloud, Playwright Chromium |
 | 6 Integration | [phase6-test-run.md](phase6-test-run.md), `resilience-results.json`, `accessibility-results.json` | Cloud |
-| 7 This document | `phase7-local/` (all JSON + 13 screenshots) | This PC (section 2) |
+| 7 Phase 7 run | `phase7-local/` (all JSON + 13 screenshots) | This PC, Chrome 158 (section 2) |
+| Re-run after Phase 8 additions (section 9) | `hardening-local/` (Chrome; `firefox/`, `webkit/`; load test) and `hardening-live/backup-restore-check.txt` | This PC, 2026-12-16 |

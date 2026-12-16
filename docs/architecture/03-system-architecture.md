@@ -166,7 +166,7 @@ fintrack/
     src/
       config/        env.js, db.js (pg Pool), session.js
       controllers/
-      middleware/    requireAuth.js, validate.js, rateLimiters.js, checkOrigin.js, errorHandler.js
+      middleware/    requireAuth.js, validate.js, rateLimiters.js + rateLimitStore.js (counters in PostgreSQL, ADR-012), checkOrigin.js, errorHandler.js
       routes/        index.js + one file per resource
       services/
       repositories/

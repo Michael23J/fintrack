@@ -4,7 +4,7 @@ import { initPage } from '../layout.js';
 import { formatMoney, formatDate, todayLocal } from '../format.js';
 import {
   el, icon, toast, confirmDialog, rowActions, showLoading, showEmpty, showError, formValues, fillSelect,
-  clearFormErrors, handleError, withBusy, showFormErrors,
+  clearFormErrors, handleError, withBusy, showFormErrors, saveFile,
 } from '../ui.js';
 
 const filterForm = document.getElementById('filters');
@@ -12,6 +12,7 @@ const list = document.getElementById('transactions-list');
 const summary = document.getElementById('result-summary');
 const pagination = document.getElementById('pagination');
 const pageSize = document.getElementById('page-size');
+const exportButton = document.getElementById('export-csv');
 const form = document.getElementById('transaction-form');
 const modalEl = document.getElementById('transaction-modal');
 const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
@@ -128,6 +129,7 @@ async function load() {
   writeUrlState(query);
   showLoading(list, 'Loading transactions…');
   summary.textContent = '';
+  exportButton.disabled = true;
   clearFormErrors(filterForm);
   try {
     const { data, meta } = await api.get('/transactions', query);
@@ -136,6 +138,7 @@ async function load() {
       await load();
       return;
     }
+    exportButton.disabled = meta.total === 0; // nothing to export
     const first = meta.total === 0 ? 0 : (meta.page - 1) * meta.limit + 1;
     summary.textContent = `Showing ${first}–${first + data.length - (data.length ? 1 : 0)} of ${meta.total}`;
     if (data.length === 0) {
@@ -166,6 +169,20 @@ function resetFilters() {
   filterForm.reset();
   page = 1;
   load();
+}
+
+// Same filters and order as the list on screen, but every page (no page/limit).
+async function exportCsv() {
+  const query = currentQuery();
+  delete query.page;
+  delete query.limit;
+  try {
+    const { blob, fileName } = await withBusy(exportButton, () => api.download('/transactions/export', query));
+    saveFile(blob, fileName);
+    toast('CSV file downloaded.');
+  } catch (error) {
+    handleError(error);
+  }
 }
 
 // ----- Add / edit / delete -------------------------------------------------------------
@@ -249,6 +266,7 @@ async function remove(tx) {
 filterForm.addEventListener('submit', (event) => { event.preventDefault(); page = 1; load(); });
 document.getElementById('reset-filters').addEventListener('click', resetFilters);
 pageSize.addEventListener('change', () => { page = 1; load(); });
+exportButton.addEventListener('click', exportCsv);
 document.getElementById('add-transaction').addEventListener('click', () => openForm(null));
 
 ({ baseCurrency } = await initPage('transactions'));

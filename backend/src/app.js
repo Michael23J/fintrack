@@ -18,7 +18,8 @@ const { createRequestLogger } = require('./middleware/requestLogger');
 function createApp(options = {}) {
   const allowedOrigins = options.allowedOrigins ?? env.corsAllowedOrigins;
   const rateLimitConfig = { ...security.rateLimits, ...options.rateLimits };
-  const limiters = createRateLimiters(rateLimitConfig);
+  // rateLimitKeyPrefix: tests give each app its own counters (they all share one database).
+  const limiters = createRateLimiters(rateLimitConfig, { keyPrefix: options.rateLimitKeyPrefix });
 
   const app = express();
 

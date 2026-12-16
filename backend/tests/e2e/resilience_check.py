@@ -16,12 +16,15 @@ import sys
 import time
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright, expect
+from playwright.sync_api import sync_playwright, expect, TimeoutError as PlaywrightTimeout
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--base", default="http://localhost:3000")
 parser.add_argument("--out", default=".")
 parser.add_argument("--chrome", default=None)
+parser.add_argument("--browser", choices=["chromium", "firefox", "moz-firefox", "webkit"], default="chromium",
+                    help="Playwright browser; moz-firefox = the installed Firefox over WebDriver BiDi; "
+                         "--chrome applies to chromium only")
 args = parser.parse_args()
 BASE = args.base.rstrip("/")
 results = []
@@ -34,10 +37,17 @@ def text(locator):
     return locator.inner_text().replace(" ", " ")
 
 with sync_playwright() as p:
-    launch = {"args": ["--no-sandbox"]}
-    if args.chrome:
-        launch["executable_path"] = args.chrome
-    browser = p.chromium.launch(**launch)
+    launch = {}
+    if args.browser == "chromium":
+        launch["args"] = ["--no-sandbox"]
+        if args.chrome:
+            launch["executable_path"] = args.chrome
+    if args.browser == "moz-firefox":
+        browser = p.firefox.launch(channel="moz-firefox")
+    else:
+        browser = getattr(p, args.browser).launch(**launch)
+    ENGINE = f"{args.browser} {browser.version}"
+    print(f"Browser: {ENGINE}")
     ctx = browser.new_context(viewport={"width": 1280, "height": 900})
     page = ctx.new_page()
     page.goto(f"{BASE}/login")
@@ -73,16 +83,24 @@ with sync_playwright() as p:
     page.wait_for_selector("#dashboard-content:not(.d-none)")
     check("RES-04", "After the fault is removed, retry shows the dashboard", True)
 
-    # 3. Slow API: a loading indicator is visible while waiting
-    def slow(route):
-        time.sleep(1.5)
-        route.continue_()
-    page.route("**/api/accounts*", slow)
+    # 3. Slow API: a loading indicator is visible while waiting.
+    # The answer is HELD (not slept on) until the spinner has been checked, then released. A handler that
+    # sleeps blocks this script for the whole delay, so it could only look before or after the wait and
+    # the result depended on timing (test defect T-04).
+    held = []
+    page.route("**/api/accounts*", lambda route: held.append(route))
     page.goto(f"{BASE}/accounts")
-    spinner_seen = page.locator(".state .spinner-border").first.is_visible()
-    page.wait_for_selector("tbody tr", timeout=10_000)
-    check("RES-05", "Slow API (1.5 s): a loading spinner is shown, then the data", spinner_seen)
+    try:
+        page.wait_for_selector(".state .spinner-border", state="visible", timeout=5_000)
+        spinner_seen = True
+    except PlaywrightTimeout:
+        spinner_seen = False
+    for route in held:
+        route.continue_()
     page.unroute("**/api/accounts*")
+    page.wait_for_selector("tbody tr", timeout=10_000)
+    check("RES-05", "Slow API (answer held back): a loading spinner is shown, then the data",
+          spinner_seen and len(held) >= 1, f"{len(held)} request(s) held")
 
     # 4. Double submit: the Save button is disabled while the request runs
     page.route("**/api/accounts", lambda route: (time.sleep(1.0), route.continue_()) if route.request.method == "POST" else route.continue_())
@@ -121,7 +139,7 @@ with sync_playwright() as p:
 
 out = Path(args.out)
 out.mkdir(parents=True, exist_ok=True)
-summary = {"passed": sum(r["passed"] for r in results), "failed": sum(not r["passed"] for r in results), "results": results}
+summary = {"browser": ENGINE, "passed": sum(r["passed"] for r in results), "failed": sum(not r["passed"] for r in results), "results": results}
 (out / "resilience-results.json").write_text(json.dumps(summary, indent=2))
 print(f"\n{summary['passed']} passed, {summary['failed']} failed")
 sys.exit(0 if summary["failed"] == 0 else 1)

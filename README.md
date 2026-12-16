@@ -18,6 +18,7 @@ Coventry University coursework project. A full-stack web app for recording perso
 | 6. Full-stack integration | Done — 212 tests, 30 browser + 8 resilience checks, 0 accessibility violations |
 | 7. Testing & debugging | Done (2026-11-25, on Windows 11 / PostgreSQL 18.3 / Node 24.14.1) — re-checked 2026-11-27: 249/249 Jest tests, 36/36 browser + 8/8 resilience checks in Chrome, 0 accessibility violations, 6/6 mutation checks; 8 defects found and fixed (D-01…D-08). Checklist walkthrough: 27/29 as expected, usability notes O-1…O-8 (2 fixed), screen-reader step not run |
 | 8. Deployment | Live at **https://fintrack-pp4j.onrender.com** — Render web service (Frankfurt) + Neon PostgreSQL 18 (AWS Frankfurt), see ADR-010/ADR-011. 258/258 Jest + 11/11 mutation checks; live checks in the Phase 8 test run (Secure cookie attribute pending) |
+| Additions after Phase 8 (2026-12-16) | CSV export (30 API endpoints), rate-limit counters in PostgreSQL (ADR-012), browser scripts in Firefox and WebKit, local load test, backup with a restore check (ADR-013), defects D-09/D-10 fixed. Full re-run: see the [test plan §9](docs/testing/test-plan-and-results.md) |
 ## Documentation
 
 - [Requirements traceability matrix](docs/architecture/01-requirements-traceability-matrix.md)
@@ -79,7 +80,22 @@ python tests/e2e/browser_journey.py --base http://localhost:3000 --out ../docs/t
 Note: it registers a new user each run; the registration rate limit (10 per hour per IP) allows about 10 runs per hour.
 
 Also available: `tests/e2e/accessibility_audit.py` (axe-core WCAG audit) and `tests/e2e/resilience_check.py`
-(offline / 500 / slow API / rate limit — run it last, then restart the server).
+(offline / 500 / slow API / rate limit — run it last: the login counter is kept in the database (ADR-012), so a
+restart does not reset it; wait 15 minutes or delete the `rl:login:%` rows of `rate_limit_hits` in the local database).
+
+Local load test (starts its own server on a free port with raised rate limits, creates and then deletes a
+throw-away user, writes `load-test-results.json`):
+
+```bash
+node tests/load/load-test.js --port 3200 --duration 15 --out ../docs/testing/hardening-local
+```
+
+Backup of the live database with a restore check (Windows; asks for the Neon connection string at a hidden
+prompt — see the [deployment guide §5.1](docs/deployment/deployment-guide.md)):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\db-backup.ps1 -RestoreCheck
+```
 
 ### Phase 7 tools
 

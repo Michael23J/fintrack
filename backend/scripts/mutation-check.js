@@ -83,6 +83,43 @@ const MUTATIONS = [
     find: 'if (!value) {', replace: 'if (false) {',
     test: 'tests/unit/startup.test.js', name: 'MISC-05',
   },
+  {
+    id: 'M-12', protects: 'FR-17: exported text cannot run as a spreadsheet formula (CSV injection)',
+    file: 'src/utils/csv.js',
+    find: "if (formula) text = `'${text}`;", replace: '',
+    test: 'tests/integration/transactions-export.test.js', name: 'CSV-07',
+  },
+  {
+    id: 'M-13', protects: 'FR-17: one export is capped at 10,000 rows (no unbounded file in memory)',
+    file: 'src/services/transactionService.js',
+    find: 'if (items.length > MAX_EXPORT_ROWS) {', replace: 'if (false) {',
+    test: 'tests/integration/transactions-export.test.js', name: 'CSV-08',
+  },
+  {
+    id: 'M-14', protects: 'ADR-012: rate-limit counters are shared by all instances (not kept in memory)',
+    file: 'src/middleware/rateLimiters.js',
+    find: '    store: new PostgresRateLimitStore({ prefix: `${keyPrefix}:${name}:`, db }),\n', replace: '',
+    test: 'tests/security/rate-limit-store.test.js', name: 'SEC-RL04',
+  },
+  {
+    id: 'M-15', protects: 'ADR-012: a counter starts again at 1 when its window has ended',
+    file: 'src/repositories/rateLimitRepository.js',
+    find: 'hits     = CASE WHEN rate_limit_hits.reset_at <= now() THEN 1 ELSE rate_limit_hits.hits + 1 END,',
+    replace: 'hits     = rate_limit_hits.hits + 1,',
+    test: 'tests/security/rate-limit-store.test.js', name: 'SEC-RL06',
+  },
+  {
+    id: 'M-16', protects: 'ADR-012: expired counters (with IP addresses) are deleted',
+    file: 'src/middleware/rateLimitStore.js',
+    find: '      await rateLimitRepository.deleteExpired(this.db);', replace: '',
+    test: 'tests/security/rate-limit-store.test.js', name: 'SEC-RL07',
+  },
+  {
+    id: 'M-17', protects: 'ADR-012: a database error in the limiter does not block requests',
+    file: 'src/middleware/rateLimiters.js',
+    find: 'passOnStoreError: true,', replace: 'passOnStoreError: false,',
+    test: 'tests/security/rate-limit-store.test.js', name: 'SEC-RL08',
+  },
 ];
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');

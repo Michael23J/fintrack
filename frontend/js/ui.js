@@ -172,6 +172,16 @@ export function handleError(error, { form } = {}) {
 }
 
 // Disables a button and shows a spinner while a request is running (prevents double submits).
+// Hands a downloaded file (Blob) to the browser's normal "save file" flow.
+export function saveFile(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = el('a', { className: 'd-none', attrs: { href: url, download: fileName } });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000); // after the browser has started the download
+}
+
 export async function withBusy(button, work) {
   const original = Array.from(button.childNodes);
   button.disabled = true;

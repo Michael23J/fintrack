@@ -1,0 +1,213 @@
+{
+  "ranAt": "2026-12-16T06:47:47.890Z",
+  "node": "v24.14.1",
+  "killed": 17,
+  "total": 17,
+  "results": [
+    {
+      "id": "M-01",
+      "protects": "DB-10 transaction integrity",
+      "file": "src/config/db.js",
+      "mutation": "await client.query('ROLLBACK');  ->  await client.query('COMMIT');",
+      "test": "tests/integration/withTransaction.test.js (-t \"DB-S2[789]\")",
+      "testsRun": 3,
+      "testsFailed": [
+        "DB-S28 an application error (thrown in JavaScript) after a successful INSERT also undoes it"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-02",
+      "protects": "SEC-03 Secure cookie in production",
+      "file": "src/config/session.js",
+      "mutation": "secure: env.isProduction,  ->  secure: false,",
+      "test": "tests/security/production-mode.test.js (-t \"SEC-P0[12]\")",
+      "testsRun": 2,
+      "testsFailed": [
+        "SEC-P01 via the HTTPS proxy the session cookie is Secure, HttpOnly and SameSite=Lax",
+        "SEC-P02 over plain HTTP the session cookie is withheld (a Secure cookie is never sent unencrypted)"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-03",
+      "protects": "WS-06 health check reports a database outage",
+      "file": "src/services/healthService.js",
+      "mutation": "return false;  ->  return true;",
+      "test": "tests/integration/health.test.js (-t \"MISC-03\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "MISC-03 database unreachable -> 503 {status:\"error\"}; the driver error is logged, not sent"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-04",
+      "protects": "WS-05 no request bodies (passwords) in the access log",
+      "file": "src/middleware/requestLogger.js",
+      "mutation": "method: req.method,  ->  method: req.method, body: req.body,",
+      "test": "tests/unit/requestLogger.test.js (-t \"LOG-04\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "LOG-04 only time/method/path/status/ms are logged: no body, cookie or header values; static files skipped"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-05",
+      "protects": "D-01 regression: full request path in the access log",
+      "file": "src/middleware/requestLogger.js",
+      "mutation": "path,  ->  path: req.path,",
+      "test": "tests/unit/requestLogger.test.js (-t \"LOG-01\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "LOG-01 a request answered inside nested routers is logged with its FULL path"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-06",
+      "protects": "D-03 regression: stale session is destroyed (no redirect loop)",
+      "file": "src/controllers/authController.js",
+      "mutation": "if (err.code === 'UNAUTHENTICATED') {  ->  if (false) {",
+      "test": "tests/integration/auth.test.js (-t \"AUTH-17\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "AUTH-17 session of a user that no longer exists: 401 AND the session is destroyed, so /login is shown (no redirect loop)"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-07",
+      "protects": "Phase 8: no secret written into render.yaml",
+      "file": "../render.yaml",
+      "mutation": "generateValue: true  ->  value: my-hard-coded-session-secret",
+      "test": "tests/unit/deploy-config.test.js (-t \"CFG-01\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "CFG-01 no secret values in render.yaml: SESSION_SECRET is generated, DATABASE_URL is set in the dashboard (sync: false)"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-08",
+      "protects": "Phase 8 (ADR-011): the database certificate is verified, not \"encrypt only\"",
+      "file": "src/config/database.js",
+      "mutation": "return { rejectUnauthorized: true };  ->  return { rejectUnauthorized: false };",
+      "test": "tests/unit/deploy-config.test.js (-t \"CFG-06\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "CFG-06 TLS to the database verifies the server certificate (our setting, and Neon's sslmode=require URL)"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-09",
+      "protects": "Phase 8 (ADR-011): migrations refuse a pooled address (session advisory lock)",
+      "file": "scripts/migrate.js",
+      "mutation": "if (host.includes('-pooler.')) {  ->  if (false) {",
+      "test": "tests/unit/deploy-config.test.js (-t \"CFG-07\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "CFG-07 migrations refuse Neon's pooled address (the migration lock needs one direct connection)"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-10",
+      "protects": "WS-03: the server stops when the database is unreachable",
+      "file": "server.js",
+      "mutation": "console.error('Cannot connect to PostgreSQL:', err.message);\n    process.exit(1);  ->  console.error('Cannot connect to PostgreSQL:', err.message);",
+      "test": "tests/unit/startup.test.js (-t \"MISC-06\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "MISC-06 an unreachable database makes server.js exit with code 1 before it listens on a port"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-11",
+      "protects": "WS-03: a missing required environment variable stops the app",
+      "file": "src/config/env.js",
+      "mutation": "if (!value) {  ->  if (false) {",
+      "test": "tests/unit/startup.test.js (-t \"MISC-05\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "MISC-05 a missing required variable, or a short SESSION_SECRET in production, stops the app at startup"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-12",
+      "protects": "FR-17: exported text cannot run as a spreadsheet formula (CSV injection)",
+      "file": "src/utils/csv.js",
+      "mutation": "if (formula) text = `'${text}`;  ->  ",
+      "test": "tests/integration/transactions-export.test.js (-t \"CSV-07\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "CSV-07 text that a spreadsheet would run as a formula is written as plain text (CSV injection)"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-13",
+      "protects": "FR-17: one export is capped at 10,000 rows (no unbounded file in memory)",
+      "file": "src/services/transactionService.js",
+      "mutation": "if (items.length > MAX_EXPORT_ROWS) {  ->  if (false) {",
+      "test": "tests/integration/transactions-export.test.js (-t \"CSV-08\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "CSV-08 more than 10,000 matching rows -> 400 EXPORT_TOO_LARGE; narrower filters work"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-14",
+      "protects": "ADR-012: rate-limit counters are shared by all instances (not kept in memory)",
+      "file": "src/middleware/rateLimiters.js",
+      "mutation": "store: new PostgresRateLimitStore({ prefix: `${keyPrefix}:${name}:`, db }),  ->  ",
+      "test": "tests/security/rate-limit-store.test.js (-t \"SEC-RL04\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "SEC-RL04 two instances of the app share one counter (like two servers behind Render)"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-15",
+      "protects": "ADR-012: a counter starts again at 1 when its window has ended",
+      "file": "src/repositories/rateLimitRepository.js",
+      "mutation": "hits     = CASE WHEN rate_limit_hits.reset_at <= now() THEN 1 ELSE rate_limit_hits.hits + 1 END,  ->  hits     = rate_limit_hits.hits + 1,",
+      "test": "tests/security/rate-limit-store.test.js (-t \"SEC-RL06\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "SEC-RL06 when the window has ended, counting starts again from 1"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-16",
+      "protects": "ADR-012: expired counters (with IP addresses) are deleted",
+      "file": "src/middleware/rateLimitStore.js",
+      "mutation": "await rateLimitRepository.deleteExpired(this.db);  ->  ",
+      "test": "tests/security/rate-limit-store.test.js (-t \"SEC-RL07\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "SEC-RL07 rows whose window has ended are deleted (IP addresses are not kept)"
+      ],
+      "result": "KILLED (test failed as it should)"
+    },
+    {
+      "id": "M-17",
+      "protects": "ADR-012: a database error in the limiter does not block requests",
+      "file": "src/middleware/rateLimiters.js",
+      "mutation": "passOnStoreError: true,  ->  passOnStoreError: false,",
+      "test": "tests/security/rate-limit-store.test.js (-t \"SEC-RL08\")",
+      "testsRun": 1,
+      "testsFailed": [
+        "SEC-RL08 if the database cannot be reached, requests still pass and the error is logged"
+      ],
+      "result": "KILLED (test failed as it should)"
+    }
+  ]
+}

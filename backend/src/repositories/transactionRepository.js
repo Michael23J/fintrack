@@ -50,10 +50,14 @@ function buildFilters(userId, filters) {
   return { where: conditions.join(' AND '), params };
 }
 
+function buildOrderBy(filters) {
+  const direction = filters.order === 'asc' ? 'ASC' : 'DESC';
+  return `${SORT_COLUMNS[filters.sort] || SORT_COLUMNS.date} ${direction}, t.id ${direction}`;
+}
+
 async function list(userId, filters, db = pool) {
   const { where, params } = buildFilters(userId, filters);
-  const direction = filters.order === 'asc' ? 'ASC' : 'DESC';
-  const orderBy = `${SORT_COLUMNS[filters.sort] || SORT_COLUMNS.date} ${direction}, t.id ${direction}`;
+  const orderBy = buildOrderBy(filters);
   const offset = (filters.page - 1) * filters.limit;
 
   const [dataResult, countResult] = await Promise.all([
@@ -66,6 +70,17 @@ async function list(userId, filters, db = pool) {
   ]);
 
   return { items: dataResult.rows.map(toTransaction), total: countResult.rows[0].total };
+}
+
+// All matching rows (no paging) for the CSV export, with the same filters and order as list().
+// At most maxRows + 1 rows are read, so the caller can tell "too many" without loading them all.
+async function listForExport(userId, filters, maxRows, db = pool) {
+  const { where, params } = buildFilters(userId, filters);
+  const { rows } = await db.query(
+    `${SELECT_DETAILED} WHERE ${where} ORDER BY ${buildOrderBy(filters)} LIMIT $${params.length + 1}`,
+    [...params, maxRows + 1],
+  );
+  return rows.map(toTransaction);
 }
 
 async function findById(userId, transactionId, db = pool) {
@@ -103,4 +118,4 @@ async function remove(userId, transactionId, db = pool) {
   return rowCount > 0;
 }
 
-module.exports = { list, findById, create, update, remove };
+module.exports = { list, listForExport, findById, create, update, remove };

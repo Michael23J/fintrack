@@ -1,7 +1,7 @@
 # FinTrack REST API Reference
 
 **Base URL:** same origin as the web app, e.g. `http://localhost:3000/api` (local) or `https://<render-app>.onrender.com/api` (production, Phase 8).
-**Format:** JSON in, JSON out (`Content-Type: application/json`). Max request body 10 KB.
+**Format:** JSON in, JSON out (`Content-Type: application/json`); the one exception is the CSV export of transactions. Max request body 10 KB.
 **Authentication:** session cookie `fintrack.sid` (HttpOnly, SameSite=Lax, Secure in production) set by register/login. The browser sends it automatically; frontend `fetch` calls use `credentials: 'same-origin'` (the default).
 
 ## Conventions
@@ -23,14 +23,14 @@
 | 200 | OK (read/update) |
 | 201 | Created (+ `Location` header) |
 | 204 | Deleted / logged out (no body) |
-| 400 | `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_REFERENCE`, `WRONG_PASSWORD` |
+| 400 | `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_REFERENCE`, `WRONG_PASSWORD`, `EXPORT_TOO_LARGE` |
 | 401 | `UNAUTHENTICATED` (no/expired session), `INVALID_CREDENTIALS` |
 | 403 | `ORIGIN_NOT_ALLOWED` (state-changing request from a foreign website — CSRF protection) |
 | 404 | `NOT_FOUND`, `ROUTE_NOT_FOUND` |
 | 409 | `EMAIL_TAKEN`, `ACCOUNT_NAME_TAKEN`, `CATEGORY_NAME_TAKEN`, `BUDGET_EXISTS`, `ACCOUNT_HAS_TRANSACTIONS`, `CATEGORY_IN_USE`, `CURRENCY_LOCKED` |
 | 413 | `PAYLOAD_TOO_LARGE` |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` (request body is not `application/json`) |
-| 429 | `RATE_LIMITED` (login: 10 failed / 15 min; register: 10 / hour; API: 600 / 15 min — per IP). See `RateLimit` header |
+| 429 | `RATE_LIMITED` (login: 10 failed / 15 min; register: 10 / hour; API: 600 / 15 min — per IP; counted in the database, so restarts do not reset the counts, ADR-012). See `RateLimit` header |
 | 500 | `INTERNAL_ERROR` (details only in server logs) |
 | 503 | Health check: database unreachable |
 
@@ -118,6 +118,23 @@ Transaction object:
 | `search` | Case-insensitive text in description (`%` and `_` are literal) | max 100 chars |
 
 → `200 { data: [transaction], meta: { page, limit, total, totalPages } }`. Ties are ordered by id, so pages are stable.
+
+### `GET /api/transactions/export` — CSV file
+The only endpoint that answers with a file instead of JSON. It accepts the same query parameters as
+`GET /api/transactions` **except `page` and `limit`**, and returns every matching transaction in the same order.
+
+→ `200`, `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="fintrack-transactions-YYYY-MM-DD.csv"` (date = server's UTC date).
+
+```
+Date,Type,Amount,Currency,Account,Category,Description
+2026-11-10,expense,45000.00,UZS,Uzcard,Food & groceries,Korzinka
+```
+
+- UTF-8 with a byte order mark (so Excel shows non-English text correctly), comma-separated, CRLF line endings (RFC 4180).
+- Amounts are the exact strings from the database (`45000.00`); amounts in different currencies are never added together.
+- **CSV injection:** a value that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written as `"'=…"`, so a spreadsheet shows it as text instead of running it as a formula.
+- At most **10,000** rows per file: more matches → `400 EXPORT_TOO_LARGE` (narrow the filters, e.g. by date).
+- Errors (`400 VALIDATION_ERROR`, `401`, `429`) are JSON, like everywhere else.
 
 | Method & path | Input | Response / errors |
 |---|---|---|
