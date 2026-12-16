@@ -27,16 +27,22 @@ function query(text, params) {
 
 async function withTransaction(work) {
   const client = await pool.connect();
+  let brokenConnection; // set if even ROLLBACK fails: the connection must not be reused
   try {
     await client.query('BEGIN');
     const result = await work(client);
     await client.query('COMMIT');
     return result;
   } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackErr) {
+      brokenConnection = rollbackErr;
+    }
+    throw err; // always report the ORIGINAL error, not the failed ROLLBACK
   } finally {
-    client.release();
+    // release(err) tells pg to destroy the client instead of handing it to the next request.
+    client.release(brokenConnection);
   }
 }
 

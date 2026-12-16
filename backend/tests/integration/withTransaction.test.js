@@ -40,3 +40,25 @@ test('DB-S29 when nothing fails, every statement is committed', async () => {
   await withTransaction((client) => insertUser(client, email));
   expect(await userExists(email)).toBe(true);
 });
+
+// If the connection itself is broken, even ROLLBACK fails. The caller must still see the
+// ORIGINAL error, and the broken client must be destroyed (release(err)), not reused.
+test('DB-S30 a failed ROLLBACK does not hide the original error and the client is discarded', async () => {
+  const release = jest.fn();
+  const fakeClient = {
+    query: jest.fn(async (sql) => {
+      if (sql === 'ROLLBACK') throw new Error('connection terminated');
+    }),
+    release,
+  };
+  const spy = jest.spyOn(pool, 'connect').mockResolvedValueOnce(fakeClient);
+  try {
+    await expect(withTransaction(async () => {
+      throw new Error('original failure');
+    })).rejects.toThrow('original failure');
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(release.mock.calls[0][0]).toBeInstanceOf(Error); // truthy argument = destroy the client
+  } finally {
+    spy.mockRestore();
+  }
+});

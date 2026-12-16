@@ -3,7 +3,7 @@ const { pool } = require('../../src/config/db');
 const {
   app, request, registerAgent, categoryByName, createAccount, createTransaction,
 } = require('../helpers');
-const { todayUtc } = require('../../src/utils/dates');
+const { today } = require('../../src/utils/dates');
 const { MAX_EXPORT_ROWS } = require('../../src/services/transactionService');
 
 afterAll(() => pool.end());
@@ -43,7 +43,7 @@ describe('CSV export', () => {
     const res = await agent.get('/api/transactions/export');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
-    expect(res.headers['content-disposition']).toBe(`attachment; filename="fintrack-transactions-${todayUtc()}.csv"`);
+    expect(res.headers['content-disposition']).toBe(`attachment; filename="fintrack-transactions-${today()}.csv"`);
     expect(res.headers['cache-control']).toBe('no-store');
     // Money stays the exact string from PostgreSQL, never a float.
     expect(dataLines(res)).toEqual(['2026-11-10,expense,45000.00,UZS,Card,Food & groceries,Korzinka']);
