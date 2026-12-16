@@ -1,6 +1,6 @@
 const { pool } = require('../../src/config/db');
 const { registerAgent, categoryByName, createAccount, createTransaction } = require('../helpers');
-const { todayUtc, addDays } = require('../../src/utils/dates');
+const { today, addDays } = require('../../src/utils/dates');
 
 afterAll(() => pool.end());
 
@@ -61,7 +61,7 @@ describe('validation', () => {
     ['impossible date', { occurredOn: '2026-02-30' }, 'occurredOn'],
     ['wrong date format', { occurredOn: '30/11/2026' }, 'occurredOn'],
     ['before 2000', { occurredOn: '1999-12-31' }, 'occurredOn'],
-    ['too far in future', { occurredOn: addDays(todayUtc(), 400) }, 'occurredOn'],
+    ['too far in future', { occurredOn: addDays(today(), 400) }, 'occurredOn'],
     ['description too long', { description: 'x'.repeat(256) }, 'description'],
     ['missing account', { accountId: undefined }, 'accountId'],
   ])('TX-05 %s -> 400 on field %s', async (_label, override, field) => {

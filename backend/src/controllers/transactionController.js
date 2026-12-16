@@ -1,7 +1,7 @@
 const transactionService = require('../services/transactionService');
 const audit = require('../services/auditService');
 const { toCsv } = require('../utils/csv');
-const { todayUtc } = require('../utils/dates');
+const { today } = require('../utils/dates');
 
 async function list(req, res) {
   const { items, meta } = await transactionService.list(req.user.id, req.validated.query);
@@ -24,7 +24,7 @@ async function exportCsv(req, res) {
   const items = await transactionService.listForExport(req.user.id, req.validated.query);
   res.set({
     'Content-Type': 'text/csv; charset=utf-8',
-    'Content-Disposition': `attachment; filename="fintrack-transactions-${todayUtc()}.csv"`,
+    'Content-Disposition': `attachment; filename="fintrack-transactions-${today()}.csv"`,
   });
   res.send(toCsv(CSV_COLUMNS, items));
 }

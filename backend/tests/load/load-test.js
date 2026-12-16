@@ -21,7 +21,7 @@ const { spawn } = require('node:child_process');
 const autocannon = require('autocannon');
 const { pool } = require('../../src/config/db');
 const rateLimitRepository = require('../../src/repositories/rateLimitRepository');
-const { todayUtc, addDays } = require('../../src/utils/dates');
+const { today, addDays } = require('../../src/utils/dates');
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => {
@@ -41,7 +41,7 @@ const TARGET = {
   p95MsAt10: 500,
 };
 
-const MONTH = todayUtc().slice(0, 7);
+const MONTH = today().slice(0, 7);
 const SCENARIOS = [
   { id: 'LOAD-01', name: 'GET /api/health (anonymous; one DB query + rate-limit counter)', path: '/api/health', connections: 10 },
   { id: 'LOAD-02', name: 'GET /api/transactions (logged in, page of 20, 200 rows in total)', path: '/api/transactions', auth: true, connections: 10 },
@@ -108,7 +108,7 @@ function runScenario(scenario, cookie, accountId, categoryId) {
   if (scenario.write) {
     opts.method = 'POST';
     headers['Content-Type'] = 'application/json';
-    opts.body = JSON.stringify({ accountId, categoryId, amount: '12500.00', occurredOn: todayUtc(), description: 'load test' });
+    opts.body = JSON.stringify({ accountId, categoryId, amount: '12500.00', occurredOn: today(), description: 'load test' });
   }
   return new Promise((resolve, reject) => {
     const times = [];
@@ -177,7 +177,7 @@ async function assertPortFree() {
           accountId: account.id,
           categoryId: i % 10 === 0 ? salary.id : food.id,
           amount: `${1000 + i * 250}.00`,
-          occurredOn: addDays(todayUtc(), -(i % 60)),
+          occurredOn: addDays(today(), -(i % 60)),
           description: `Load row ${i}`,
         },
       });
