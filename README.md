@@ -100,7 +100,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\db-backup.ps1 -Res
 ### Phase 7 tools
 
 ```bash
-node scripts/mutation-check.js out.json   # breaks 11 protections on purpose (M-01…M-11); each must be caught by a test
+node scripts/mutation-check.js out.json   # breaks 17 protections on purpose (M-01…M-17); each must be caught by a test
 node scripts/test-report.js               # rebuilds the results section of docs/testing/test-plan-and-results.md
 ```
 The full list of commands is in [the test plan](docs/testing/test-plan-and-results.md#4-how-to-reproduce).

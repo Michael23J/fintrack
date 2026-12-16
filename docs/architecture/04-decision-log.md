@@ -206,11 +206,12 @@ and keeps the newest 14.
 **Consequences**
 - `-RestoreCheck` restores the new file into a scratch database on the PC and compares every table with the source:
   row count + MD5 of all rows. A one-cent change in a restored copy was detected (DIFFERENT) during development.
-  First run against the live database: PASS, `docs/testing/hardening-live/backup-restore-check.txt`.
+  Live check 2026-12-16: PASS, `docs/testing/hardening-live/backup-restore-check.txt` (the first attempt stopped at
+  defect D-10, see below and test plan §5.4).
 - The rows of `session` (live login sessions — a copy would let its holder act as those users) and `rate_limit_hits`
   (short-lived counters with IP addresses) are not backed up; after a restore everyone logs in again.
 - Neon adds a column option (`pg_attver`) that standard PostgreSQL rejects; the restore leaves those statements out and
-  reports how many (55 in the first live run). A restore into another Neon database was not tested.
+  reports how many (55 in the live check). A restore into another Neon database was not tested.
 - The script refuses to write backups inside the repository and connects with `sslmode=verify-full`.
 - Backup files are personal data on one PC: protected only by the Windows account, not encrypted separately, not copied
   off-site.

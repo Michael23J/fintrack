@@ -164,17 +164,17 @@ Vanilla ES modules (`<script type="module">`) — no build step, no bundler. Boo
 fintrack/
   backend/
     src/
-      config/        env.js, db.js (pg Pool), session.js
+      config/        env.js, db.js + database.js (pg Pool), session.js, security.js, currencies.js, defaultCategories.js
       controllers/
-      middleware/    requireAuth.js, validate.js, rateLimiters.js + rateLimitStore.js (counters in PostgreSQL, ADR-012), checkOrigin.js, errorHandler.js
+      middleware/    requireAuth.js, validate.js, rateLimiters.js + rateLimitStore.js (counters in PostgreSQL, ADR-012), csrfProtection.js, requestLogger.js, errorHandler.js
       routes/        index.js + one file per resource
       services/
       repositories/
       validators/
-      utils/         AppError.js, money.js, pagination.js
+      utils/         AppError.js, csv.js, dates.js, session.js, sql.js
       app.js         builds the Express app (no listen) → importable by tests
-    scripts/         migrate.js, seed.js, reset-test-db.js
-    tests/           unit/, integration/, security/
+    scripts/         migrate.js, seed.js, reset-test-db.js, mutation-check.js, test-report.js, db-backup.js + db-backup.ps1 (ADR-013)
+    tests/           unit/, integration/, security/ (Jest); e2e/ (Playwright, Python); load/ (autocannon)
     server.js        reads PORT, starts listening, graceful shutdown
     package.json
   frontend/
