@@ -1,6 +1,8 @@
 // Unit tests: small pure functions tested in isolation (no database, no HTTP).
 const { buildUpdateSet, escapeLike } = require('../../src/utils/sql');
-const { addDays, shiftMonth, isRealDate } = require('../../src/utils/dates');
+const {
+  addDays, shiftMonth, isRealDate, today, currentMonthStart,
+} = require('../../src/utils/dates');
 const AppError = require('../../src/utils/AppError');
 
 describe('buildUpdateSet (dynamic UPDATE builder)', () => {
@@ -24,6 +26,11 @@ describe('buildUpdateSet (dynamic UPDATE builder)', () => {
 
   test('UNIT-04 nothing to update -> empty clause', () => {
     expect(buildUpdateSet({}, columns, 1)).toEqual({ setClause: '', values: [] });
+  });
+
+  test('UNIT-12 ignores inherited keys such as "constructor" (only the whitelist object\'s own keys count)', () => {
+    expect(buildUpdateSet({ constructor: 'x', toString: 'y', fullName: 'Ali' }, columns, 1))
+      .toEqual({ setClause: 'full_name = $1', values: ['Ali'] });
   });
 });
 
@@ -49,6 +56,18 @@ describe('date helpers', () => {
   test('UNIT-07 addDays crosses month and year boundaries', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+
+  test('UNIT-10 today() uses the app time zone, not UTC', () => {
+    const lateEveningUtc = new Date('2026-12-31T20:00:00Z'); // 01:00 on 1 January in Tashkent (UTC+5)
+    expect(today('UTC', lateEveningUtc)).toBe('2026-12-31');
+    expect(today('Asia/Tashkent', lateEveningUtc)).toBe('2027-01-01');
+  });
+
+  test('UNIT-11 currentMonthStart() switches month at local midnight in the app time zone', () => {
+    expect(currentMonthStart('Asia/Tashkent', new Date('2026-11-30T18:59:59Z'))).toBe('2026-11-01'); // 23:59:59 local
+    expect(currentMonthStart('Asia/Tashkent', new Date('2026-11-30T19:00:00Z'))).toBe('2026-12-01'); // 00:00 local
+    expect(currentMonthStart()).toMatch(/^\d{4}-\d{2}-01$/); // default: APP_TIME_ZONE
   });
 
   test('UNIT-08 shiftMonth handles year boundaries and long months', () => {

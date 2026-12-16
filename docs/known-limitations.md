@@ -12,7 +12,7 @@ guarantee. Each item links to where it is explained in detail. Status as of 2026
 | No transfers between a user's own accounts | Not required by the specification (future work, FR-16) | [RTM](architecture/01-requirements-traceability-matrix.md) |
 | No CSV export | Optional ("Could") requirement FR-17, not implemented | [RTM](architecture/01-requirements-traceability-matrix.md) |
 | Amounts always have 2 decimal places | Stored as `NUMERIC(14,2)` for every currency | [Database design](architecture/06-database-design.md) |
-| The server's default "current month" is calculated in UTC | The pages send the browser's local month (`?month=`), so the dashboard and budgets follow the user's own date. Only an API request without `month` gets the UTC month: Tashkent is UTC+5, so between 00:00 and 05:00 local time on the 1st that default is still the previous month. The "at most one year ahead" date check also uses the UTC date | [Test plan §7](testing/test-plan-and-results.md) |
+| One time zone for all users | The pages send the browser's local month (`?month=`). An API request without `month`, and the "at most one year ahead" date check, use the server's app time zone (`APP_TIME_ZONE`, default `Asia/Tashkent`; it was UTC until the December 2026 code review). A user in another time zone gets Tashkent's date for these defaults; storing a time zone per user would remove this | [Test plan §7](testing/test-plan-and-results.md) |
 
 ## 2. Security and sessions
 

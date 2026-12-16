@@ -6,7 +6,7 @@ function buildUpdateSet(changes, columnMap, firstParamIndex) {
   const assignments = [];
   const values = [];
   for (const [key, value] of Object.entries(changes)) {
-    if (value === undefined || !(key in columnMap)) continue;
+    if (value === undefined || !Object.hasOwn(columnMap, key)) continue; // not inherited keys like 'constructor'
     values.push(value);
     assignments.push(`${columnMap[key]} = $${firstParamIndex + values.length - 1}`);
   }

@@ -27,6 +27,10 @@ describe('startup checks', () => {
     const weak = run(['-e', LOAD_ENV], { NODE_ENV: 'production', SESSION_SECRET: 'too-short' });
     expect(weak.status).not.toBe(0);
     expect(weak.stderr).toMatch(/SESSION_SECRET must be at least 32 characters in production/);
+
+    const badZone = run(['-e', LOAD_ENV], { APP_TIME_ZONE: 'Mars/Olympus' });
+    expect(badZone.status).not.toBe(0);
+    expect(badZone.stderr).toMatch(/APP_TIME_ZONE is not a valid IANA time zone/);
   }, 30_000);
 
   test('MISC-06 an unreachable database makes server.js exit with code 1 before it listens on a port', () => {

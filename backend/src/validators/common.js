@@ -1,7 +1,7 @@
 // Reusable Zod building blocks, combined into the request schemas of each route.
 const { z } = require('zod');
 const { SUPPORTED_CURRENCIES } = require('../config/currencies');
-const { isRealDate, todayUtc, addDays } = require('../utils/dates');
+const { isRealDate, today, addDays } = require('../utils/dates');
 
 const MIN_DATE = '2000-01-01';
 const MAX_DAYS_IN_FUTURE = 365;
@@ -69,7 +69,7 @@ const dateString = (missingMessage) => z
 // A transaction date: real calendar date, not before 2000, not more than a year ahead.
 const transactionDate = dateString('Enter a date.')
   .refine((v) => v >= MIN_DATE, `Must be on or after ${MIN_DATE}.`)
-  .refine((v) => v <= addDays(todayUtc(), MAX_DAYS_IN_FUTURE), 'Cannot be more than one year in the future.');
+  .refine((v) => v <= addDays(today(), MAX_DAYS_IN_FUTURE), 'Cannot be more than one year in the future.');
 
 // Same format checks, used for filter ranges (no future limit).
 const dateFilter = dateString(DATE_FORMAT);

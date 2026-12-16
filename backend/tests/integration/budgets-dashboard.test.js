@@ -130,3 +130,15 @@ describe('dashboard', () => {
     expect((await agent.get('/api/dashboard/analytics?months=25')).status).toBe(400);
   });
 });
+
+// Same situation as AUTH-17: the session outlives its user (deleted outside the app's own
+// delete flow). The dashboard reads the user's base currency and used to crash with a 500.
+describe('stale session', () => {
+  test('DASH-04 session of a deleted user: dashboard summary and analytics answer 401, not 500', async () => {
+    const { agent, user } = await setup();
+    await pool.query('DELETE FROM users WHERE id = $1', [user.id]);
+
+    expect((await agent.get('/api/dashboard/summary')).status).toBe(401);
+    expect((await agent.get('/api/dashboard/analytics')).status).toBe(401);
+  });
+});

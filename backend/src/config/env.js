@@ -17,6 +17,18 @@ function required(name) {
 
 const nodeEnv = process.env.NODE_ENV || 'development';
 
+// IANA time zone used for "today" and the default "current month" (see src/utils/dates.js).
+// An unknown name makes Intl throw, so a typo stops the app at startup instead of mid-request.
+function timeZone(name) {
+  const value = process.env[name] || 'Asia/Tashkent';
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: value }); // eslint-disable-line no-new
+  } catch {
+    throw new Error(`${name} is not a valid IANA time zone: ${value}`);
+  }
+  return value;
+}
+
 const env = Object.freeze({
   nodeEnv,
   isProduction: nodeEnv === 'production',
@@ -28,6 +40,7 @@ const env = Object.freeze({
   // bcrypt work factor: each +1 doubles hashing time. Tests use a low value for speed.
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS) || 12,
   sessionMaxAgeMs: 2 * 60 * 60 * 1000, // 2 hours of inactivity
+  appTimeZone: timeZone('APP_TIME_ZONE'),
   corsAllowedOrigins: (process.env.CORS_ALLOWED_ORIGINS || '')
     .split(',')
     .map((origin) => origin.trim())
